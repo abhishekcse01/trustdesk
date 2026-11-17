@@ -1,0 +1,113 @@
+# Roadmap: remaining work
+
+Every task below comes from the requirements plan
+(https://claude.ai/artifact/EHk26QLd69ek2ciwzUrN5M). IDs such as F4 or G2 refer to its
+requirement tables. Each task lists the files to touch, the steps, and when it counts as done.
+Tick the boxes as you go.
+
+```mermaid
+flowchart LR
+    A[4A Questionnaire<br/>import] --> B[4B Parent graph<br/>fan-out]
+    B --> C[4C Export XLSX]
+    B --> D[4D FastAPI]
+    D --> E[4E Review UI]
+    B --> F[4F Verifier eval]
+    F --> G[4G Stronger<br/>entailment]
+    E --> P5[Phase 5<br/>governance + safety]
+    P5 --> P6[Phase 6<br/>extend + showcase]
+```
+
+Stubs with `NotImplementedError` and skipped tests already exist for 4A–4D: implement the
+function, remove the `skip` marker, and make the test pass.
+
+---
+
+## Phase 4 (finish)
+
+### 4A · Questionnaire import (F4)
+**Files:** `src/trustdesk/questionnaire/xlsx.py`, `tests/test_questionnaire.py`
+- [ ] `python -m uv add openpyxl` (pure Python, should pass Smart App Control; check with an import)
+- [ ] Implement `detect_columns(path)`: find the sheet and the column most likely holding
+      questions (header contains "question", or longest average text) and an answer column
+- [ ] Implement `load_questions(path, mapping)`: return `QuestionRow(row, sheet, text)` for
+      non-empty question cells; skip headers and blank rows
+- [ ] Build a small sample `.xlsx` in the test with openpyxl (never commit CAIQ)
+- **Done when:** the test passes for a 2-sheet file with a header row and blanks.
+
+### 4B · Questionnaire-level graph (fan-out)
+**Files:** `src/trustdesk/graph/questionnaire.py`, `tests/test_questionnaire.py`
+- [ ] Loop (or LangGraph `Send`) over `QuestionRow`s, running the per-question graph with
+      `thread_id = f"{questionnaire_id}-{row}"`
+- [ ] Collect interrupts into a review queue: list of `{thread_id, row, payload}`
+- [ ] `resume(thread_id, decision)` continues one question
+- [ ] Learn: sequential first (local model is single-threaded), `Send` later
+- **Done when:** 3 fake questions produce 3 pending reviews; resuming all 3 writes 3 audit rows.
+
+### 4C · Export approved answers (F8)
+**Files:** `src/trustdesk/questionnaire/xlsx.py` (`write_answers`)
+- [ ] Copy the original file, write only **approved** answers into the answer column
+- [ ] Never change layout; leave rejected/pending cells empty
+- **Done when:** test reopens the copy and sees answers in the right rows only.
+
+### 4D · FastAPI service (D1 runtime, API table in the Technical design tab)
+**Files:** `src/trustdesk/api/app.py`, `tests/test_api.py`
+- [ ] `python -m uv add fastapi uvicorn` and check imports under Smart App Control
+- [ ] Endpoints: `POST /questionnaires` (upload), `POST /questionnaires/{id}/run`,
+      `GET /questionnaires/{id}`, `GET /questions/{qid}`, `POST /questions/{qid}/review`,
+      `GET /questionnaires/{id}/export`, `GET /audit`, `GET /health`
+- [ ] Graph lives in the API process with the SQLite checkpointer
+- [ ] Test with FastAPI's `TestClient` and fake `Deps`
+- **Done when:** upload → run → review → export works in a test.
+
+### 4E · Review UI (F7)
+**Files:** `ui/review.py`
+- [ ] Streamlit needs **pandas, which Smart App Control blocks**. Options:
+      (a) a single static HTML page served by FastAPI with plain JS, or
+      (b) try Streamlit and add a shim if possible. Record the choice in an ADR.
+- [ ] Show question, draft, cited passages, verifier scores, guard flags; approve/edit/reject
+- **Done when:** you can review a 5-question sheet end to end in the browser.
+
+### 4F · Verifier before/after eval (E3, small)
+- [ ] Add `--graph` mode to `trustdesk eval` that answers through the graph and auto-resumes
+      with `approve` (no human), so the judge scores the verifier's effect
+- [ ] Run on the same 10 IDs as phase 3 (about 10 Gemini calls)
+- **Done when:** report compares correct-abstention and correctness with and without the Verifier.
+
+### 4G · Stronger entailment (known limit from day 3)
+- [ ] Try a small NLI cross-encoder (e.g. an ONNX MiniLM NLI model via fastembed or onnxruntime)
+      for the `support` signal; keep the relevance model for `evidence`
+- [ ] Re-run `calibrate`; check G003 (audit findings vs vulnerability tracking) now fails support
+- **Done when:** documented in an ADR with before/after numbers.
+
+---
+
+## Phase 5 · Governance and safety (G1–G8, E7, E8)
+
+- [ ] **Guardrails (G3, G4):** Presidio for PII on inputs/outputs (check Smart App Control —
+      spaCy may be blocked; fallback: regex for emails, phones, keys). Extend `guard` node.
+- [ ] **Red-team suite (E8):** `evals/redteam/*.yaml` with injection in questions and in
+      crawled text, PII questions, off-topic and jailbreak prompts; command `trustdesk redteam`.
+- [ ] **Roles (G5):** sales can draft, security can approve; enforce in the API.
+- [ ] **Versioned prompts (G6):** move prompts to `src/trustdesk/agents/prompts/*.txt` with ids.
+- [ ] **CI eval gate (E7):** 30-question smoke eval in GitHub Actions, fail if faithfulness
+      drops > 5 points (needs a Gemini key as a repo secret, budget-capped).
+- [ ] **Model card and data card (G7):** `docs/model_card.md`; update `docs/data_card.md`.
+- [ ] **Local-only mode (G8):** setting that refuses any API model call.
+
+## Phase 6 · Extend and showcase (F9–F14)
+
+- [ ] **Answer memory (F9):** reuse approved answers for similar questions (second Chroma collection).
+- [ ] **Gap report (F10):** group abstained/rejected questions by domain.
+- [ ] **MCP server (F11):** `search_policies`, `draft_answer`, `get_gap_report` tools.
+- [ ] **CrewAI comparison (F12):** same flow in CrewAI, compare quality, latency, code size.
+- [ ] **Query rewriting (F13)** and **GraphRAG-lite mapping (F14)** if time allows.
+- [ ] **Showcase:** README results at top, 90-second demo video, blog post, LinkedIn posts.
+
+---
+
+## Open measurement tasks (yours, any time)
+
+See [REVIEW_GUIDE.md](REVIEW_GUIDE.md).
+- [ ] Mark gold pages (225 rows) → `trustdesk gold score` → LinkedIn follow-up
+- [ ] Label judge sheet (50 rows) → `trustdesk agreement`
+- [ ] Verify references (97) → re-run `calibrate` and a fair eval

@@ -72,6 +72,83 @@ def ensure_uuid_utils_importable() -> bool:
     return False
 
 
+class MsgpackEncodeError(TypeError):
+    pass
+
+
+class MsgpackDecodeError(ValueError):
+    pass
+
+
+def _ormsgpack_stub() -> types.ModuleType:
+    """The subset of ormsgpack that LangGraph's checkpoint serializer uses, on pure msgpack.
+
+    LangGraph calls packb(obj, default=..., option=...), unpackb(data, ext_hook=..., option=...),
+    Ext(tag, data), MsgpackEncodeError and a few OPT_* flags. Pure-Python msgpack calls
+    `default` for datetimes, UUIDs, enums and dataclasses, matching ormsgpack's PASSTHROUGH
+    options, and allows non-string map keys.
+    """
+    import msgpack  # falls back to its pure-Python implementation if the C module is blocked
+
+    mod = types.ModuleType("ormsgpack")
+
+    def packb(obj: Any, default: Any = None, option: int | None = None) -> bytes:
+        try:
+            return bytes(msgpack.packb(obj, default=default, use_bin_type=True, datetime=False))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise MsgpackEncodeError(str(exc)) from exc
+
+    def unpackb(data: bytes, ext_hook: Any = None, option: int | None = None) -> Any:
+        kwargs: dict[str, Any] = {"raw": False, "strict_map_key": False}
+        if ext_hook is not None:
+            kwargs["ext_hook"] = ext_hook
+        try:
+            return msgpack.unpackb(data, **kwargs)
+        except (ValueError, msgpack.ExtraData) as exc:
+            raise MsgpackDecodeError(str(exc)) from exc
+
+    mod.packb = packb  # type: ignore[attr-defined]
+    mod.unpackb = unpackb  # type: ignore[attr-defined]
+    mod.Ext = msgpack.ExtType  # type: ignore[attr-defined]
+    mod.MsgpackEncodeError = MsgpackEncodeError  # type: ignore[attr-defined]
+    mod.MsgpackDecodeError = MsgpackDecodeError  # type: ignore[attr-defined]
+    for i, name in enumerate(
+        [
+            "OPT_NON_STR_KEYS",
+            "OPT_PASSTHROUGH_DATACLASS",
+            "OPT_PASSTHROUGH_DATETIME",
+            "OPT_PASSTHROUGH_ENUM",
+            "OPT_PASSTHROUGH_UUID",
+            "OPT_REPLACE_SURROGATES",
+            "OPT_PASSTHROUGH_SUBCLASS",
+            "OPT_PASSTHROUGH_TUPLE",
+            "OPT_PASSTHROUGH_BIG_INT",
+            "OPT_SERIALIZE_NUMPY",
+            "OPT_SERIALIZE_PYDANTIC",
+            "OPT_SORT_KEYS",
+            "OPT_NAIVE_UTC",
+            "OPT_UTC_Z",
+            "OPT_OMIT_MICROSECONDS",
+            "OPT_DATETIME_AS_TIMESTAMP_EXT",
+        ]
+    ):
+        setattr(mod, name, 1 << i)
+    return mod
+
+
+def ensure_ormsgpack_importable() -> bool:
+    """Return True if the pure-msgpack stand-in for ormsgpack was installed."""
+    try:
+        import ormsgpack  # noqa: F401
+    except ImportError:
+        for name in [m for m in sys.modules if m == "ormsgpack" or m.startswith("ormsgpack.")]:
+            del sys.modules[name]
+        sys.modules["ormsgpack"] = _ormsgpack_stub()
+        return True
+    return False
+
+
 def apply_all() -> None:
     ensure_chromadb_importable()
     ensure_uuid_utils_importable()
+    ensure_ormsgpack_importable()

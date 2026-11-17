@@ -29,6 +29,11 @@ Put `GEMINI_API_KEY` (free tier works), `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` 
 
 Measure your machine's model speed with `uv run python scripts/bench_ollama.py qwen3:4b`.
 
+**Contributing / continuing the build:** start with [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md)
+(setup, architecture, request flow), then [docs/ROADMAP.md](docs/ROADMAP.md) (remaining tasks with
+stubs and skipped tests) and [docs/REVIEW_GUIDE.md](docs/REVIEW_GUIDE.md) (labelling and code
+reading order).
+
 ## How it works today
 
 1. **Fetch** — a polite crawler (robots.txt, 1 s delay) saves handbook pages as Markdown with URL,

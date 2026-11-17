@@ -37,3 +37,11 @@ pure-Python RFC 9562 uuid7 when the real module fails to load. All shims now run
 `trustdesk/__init__.py`, before anything imports chromadb or langgraph; `tests/conftest.py`
 imports trustdesk first, and pytest runs with `-p no:langsmith_plugin` because that plugin
 loads before conftest. Pandas is also blocked (ADR 0003).
+
+## Update 2026-11-17: ormsgpack
+
+`ormsgpack` (LangGraph's checkpoint serializer) loaded on 12 Nov and was blocked by 17 Nov with
+no file change: Smart App Control decisions can change over time. `trustdesk._compat` now maps
+the subset LangGraph uses (`packb`, `unpackb`, `Ext`, `MsgpackEncodeError`, `OPT_*`) onto the
+`msgpack` package, which falls back to pure Python if its own extension is blocked. Lesson:
+re-run the import probe when a previously working environment starts failing.
