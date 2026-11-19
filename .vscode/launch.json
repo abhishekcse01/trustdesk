@@ -1,0 +1,42 @@
+{
+  // Run and Debug panel (Ctrl+Shift+D). Set breakpoints first, e.g. in graph/verify.py decide().
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug: run one question (workflow)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "trustdesk",
+      "args": ["run", "Is customer data encrypted at rest?", "--decision", "approve", "--reviewer", "debug"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Debug: search",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "trustdesk",
+      "args": ["search", "Which TLS versions do you allow?", "--k", "5"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Debug: graph tests (no model needed)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["tests/test_graph.py", "-q"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": false
+    },
+    {
+      "name": "Debug: questionnaire tests (live coding)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["tests/test_questionnaire.py", "-q", "-rs"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    }
+  ]
+}

@@ -11,6 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+class QuestionnaireError(ValueError):
+    """A problem with the uploaded questionnaire that the user can fix (bad file, sheet, column)."""
+
+
 @dataclass(frozen=True)
 class ColumnMapping:
     sheet: str

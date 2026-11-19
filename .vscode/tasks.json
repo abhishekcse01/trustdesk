@@ -1,0 +1,79 @@
+{
+  // Terminal > Run Task... (or Ctrl+Shift+B for the default build task "Check all").
+  // Every task runs tools as `python -m ...` because Smart App Control blocks .venv\Scripts\*.exe.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Check all (format, lint, types, tests)",
+      "type": "shell",
+      "command": "python -m uv run ruff format . ; python -m uv run ruff check . ; python -m uv run python -m mypy ; python -m uv run python -m pytest -q",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Tests",
+      "type": "shell",
+      "command": "python -m uv run python -m pytest -q",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Tests: questionnaire (live-coding task)",
+      "type": "shell",
+      "command": "python -m uv run python -m pytest -q tests/test_questionnaire.py -rs",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Start Ollama (iGPU)",
+      "type": "shell",
+      "command": "$env:OLLAMA_IGPU_ENABLE='1'; ollama serve",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Demo: warm up models",
+      "type": "shell",
+      "command": "python -m uv run python -m trustdesk search \"warm up\" --k 1 ; ollama run qwen3:4b \"hi\" --hidethinking",
+      "problemMatcher": []
+    },
+    {
+      "label": "Demo: search",
+      "type": "shell",
+      "command": "python -m uv run python -m trustdesk search \"${input:question}\" --k 5",
+      "problemMatcher": []
+    },
+    {
+      "label": "Demo: run question through the workflow",
+      "type": "shell",
+      "command": "python -m uv run python -m trustdesk run \"${input:question}\"",
+      "problemMatcher": []
+    },
+    {
+      "label": "Demo: audit log",
+      "type": "shell",
+      "command": "python -m uv run python -m trustdesk audit --limit 5",
+      "problemMatcher": []
+    },
+    {
+      "label": "Demo: make sample questionnaire",
+      "type": "shell",
+      "command": "python -m uv run python scripts/make_sample_questionnaire.py",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "question",
+      "type": "pickString",
+      "description": "Question",
+      "options": [
+        "Is customer data encrypted at rest?",
+        "Which TLS versions do you allow for data in transit?",
+        "What brand and model of laptop is issued to engineers?",
+        "Do changes to production require review and approval before deployment?"
+      ],
+      "default": "Is customer data encrypted at rest?"
+    }
+  ]
+}
