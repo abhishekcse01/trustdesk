@@ -5,6 +5,10 @@ hour, in VS Code. Read top to bottom.
 
 ---
 
+> **New to AI concepts?** Start with [docs/LEARN_FROM_ZERO.md](docs/LEARN_FROM_ZERO.md)
+> instead. It assumes only basic Python and comes with 7 runnable practice scripts in `learn/`
+> and a 10-day plan.
+
 ## 1. What TrustDesk is (2 minutes)
 
 Before a B2B deal closes, the buyer sends a **security questionnaire**: 100–300 questions like
@@ -75,7 +79,9 @@ Start Ollama first (Run Task → **Start Ollama (iGPU)**), then:
 
 ## 5. Read the code (40 minutes)
 
-Follow the 10-step path in [docs/REVIEW_GUIDE.md](docs/REVIEW_GUIDE.md#4-code-reading-path-about-2-hours).
+**Best path:** [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) follows one question through every
+line of code, with links, "Try it" exercises and a self-check quiz.
+(Shorter alternative: the 10-step path in [docs/REVIEW_GUIDE.md](docs/REVIEW_GUIDE.md#4-code-reading-path-about-2-hours).)
 The five files that matter most:
 
 | File | One-line summary |
