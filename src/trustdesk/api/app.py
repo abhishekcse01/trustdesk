@@ -1,7 +1,6 @@
 """FastAPI service (roadmap task 4D). Endpoint plan from the Technical design tab.
 
-Not wired yet: run `python -m uv add fastapi uvicorn`, check the imports load under Smart App
-Control, then build `create_app()` and remove the skip marker in tests/test_api.py.
+Only /health and the upload are implemented so far; see the status table in docs/ROADMAP.md.
 
 | Method | Path                               | Does                                       |
 | ------ | ---------------------------------- | ------------------------------------------ |
@@ -19,11 +18,58 @@ with `graph.runtime.real_deps(cfg)` and let tests pass fake `Deps`; reviewer rol
 come in phase 5.
 """
 
-from __future__ import annotations
-
+# No `from __future__ import annotations` here: FastAPI must see the real UploadFile type,
+# which is imported inside create_app.
+import shutil
+from dataclasses import asdict
+from pathlib import Path
 from typing import Any
+from uuid import uuid4
+from zipfile import BadZipFile
+
+from trustdesk.questionnaire.xlsx import QuestionnaireError, detect_columns, load_questions
 
 
-def create_app(deps: Any | None = None) -> Any:
+def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
     """Return a FastAPI app. `deps` lets tests inject fakes (see tests/test_graph.py)."""
-    raise NotImplementedError("Roadmap 4D: implement create_app")
+    import httpx
+    from fastapi import FastAPI, HTTPException, UploadFile
+
+    from trustdesk.config import path, settings
+
+    app = FastAPI(title="TrustDesk")
+    cfg = settings()
+    root = upload_dir or path(cfg.data_dir) / "questionnaires"
+    app.state.questionnaires = {}  # id -> (file, mapping, rows); lost on restart
+
+    @app.get("/health")
+    def health() -> dict[str, Any]:
+        try:
+            ollama = httpx.get(f"{cfg.llm.ollama_url}/api/tags", timeout=2).is_success
+        except httpx.HTTPError:
+            ollama = False
+        checks = {
+            "ollama": ollama,
+            "chroma": path(cfg.chroma_dir).is_dir(),
+            "audit_db": path(cfg.graph.audit_db).parent.is_dir(),
+        }
+        return {"status": "ok" if all(checks.values()) else "degraded", "checks": checks}
+
+    @app.post("/questionnaires", status_code=201)
+    def upload(file: UploadFile) -> dict[str, Any]:
+        questionnaire_id = uuid4().hex[:8]
+        folder = root / questionnaire_id
+        folder.mkdir(parents=True)
+        source = folder / "input.xlsx"
+        source.write_bytes(file.file.read())
+        try:
+            mapping = detect_columns(source)
+            rows = load_questions(source, mapping)
+        except (BadZipFile, KeyError, ValueError) as e:
+            shutil.rmtree(folder)
+            detail = str(e) if isinstance(e, QuestionnaireError) else "Not a valid .xlsx file"
+            raise HTTPException(status_code=400, detail=detail) from e
+        app.state.questionnaires[questionnaire_id] = (source, mapping, rows)
+        return {"id": questionnaire_id, "mapping": asdict(mapping), "questions": len(rows)}
+
+    return app

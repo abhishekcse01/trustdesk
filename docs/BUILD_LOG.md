@@ -3,6 +3,13 @@
 A running record of what was built, measured and decided. Newest first.
 Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayhfQ67JAge) (private).
 
+## 2026-12-19 · Phase 4: questionnaire import, batch review, API started
+
+- 4A, 4B, 4C: XLSX import and export, one graph thread per question, resume by `thread_id`.
+- A mistyped review decision left its thread unable to resume; `resume` now validates it first.
+- 4D started: added fastapi and python-multipart (both import under Smart App Control); `/health`.
+- 40 tests pass; ruff and strict mypy clean.
+
 ## Backlog from community feedback
 
 - **Unbiased retrieval benchmark** (LinkedIn comment on post 2, 11 Nov 2026). The grid tie (~98%

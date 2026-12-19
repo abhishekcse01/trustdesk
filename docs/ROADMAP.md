@@ -22,36 +22,63 @@ function, remove the `skip` marker, and make the test pass.
 
 ---
 
+## Status (start here)
+
+Last updated 2026-12-19. Update this table whenever a task changes state.
+Status: ✅ done · 🔨 in progress · ⬜ not started.
+
+| Task | Status | Notes |
+|---|---|---|
+| 4A Questionnaire import | ✅ | |
+| 4B Questionnaire graph | ✅ | Sequential loop; `Send` fan-out is optional |
+| 4C Export answers (function) | ✅ | The 4D export endpoint must pass only approved answers |
+| 4D FastAPI service | 🔨 | See the steps below |
+| 4D.1 Packages + `GET /health` | ✅ | |
+| 4D.2 `POST /questionnaires` (upload) | ✅ | Uploads are held in memory; lost on restart |
+| 4D.3 `POST /questionnaires/{id}/run` | ⬜ | **Next** |
+| 4D.4 `GET /questionnaires/{id}` | ⬜ | |
+| 4D.5 `GET /questions/{thread_id}` | ⬜ | |
+| 4D.6 `POST /questions/{thread_id}/review` | ⬜ | |
+| 4D.7 `GET /questionnaires/{id}/export` | ⬜ | |
+| 4D.8 `GET /audit` | ⬜ | |
+| 4E Review UI | ⬜ | Needs 4D |
+| 4F Verifier before/after eval | ⬜ | Uses paid Gemini calls |
+| 4G Stronger entailment | ⬜ | |
+| Phase 5 Governance and safety | ⬜ | |
+| Phase 6 Extend and showcase | ⬜ | |
+
+---
+
 ## Phase 4 (finish)
 
 ### 4A · Questionnaire import (F4)
 **Files:** `src/trustdesk/questionnaire/xlsx.py`, `tests/test_questionnaire.py`
-- [ ] `python -m uv add openpyxl` (pure Python, should pass Smart App Control; check with an import)
-- [ ] Implement `detect_columns(path)`: find the sheet and the column most likely holding
+- [x] `python -m uv add openpyxl` (pure Python, should pass Smart App Control; check with an import)
+- [x] Implement `detect_columns(path)`: find the sheet and the column most likely holding
       questions (header contains "question", or longest average text) and an answer column
-- [ ] Implement `load_questions(path, mapping)`: return `QuestionRow(row, sheet, text)` for
+- [x] Implement `load_questions(path, mapping)`: return `QuestionRow(row, sheet, text)` for
       non-empty question cells; skip headers and blank rows
-- [ ] Build a small sample `.xlsx` in the test with openpyxl (never commit CAIQ)
+- [x] Build a small sample `.xlsx` in the test with openpyxl (never commit CAIQ)
 - **Done when:** the test passes for a 2-sheet file with a header row and blanks.
 
 ### 4B · Questionnaire-level graph (fan-out)
 **Files:** `src/trustdesk/graph/questionnaire.py`, `tests/test_questionnaire.py`
-- [ ] Loop (or LangGraph `Send`) over `QuestionRow`s, running the per-question graph with
+- [x] Loop (or LangGraph `Send`) over `QuestionRow`s, running the per-question graph with
       `thread_id = f"{questionnaire_id}-{row}"`
-- [ ] Collect interrupts into a review queue: list of `{thread_id, row, payload}`
-- [ ] `resume(thread_id, decision)` continues one question
-- [ ] Learn: sequential first (local model is single-threaded), `Send` later
+- [x] Collect interrupts into a review queue: list of `{thread_id, row, payload}`
+- [x] `resume(thread_id, decision)` continues one question
+- [x] Learn: sequential first (local model is single-threaded), `Send` later
 - **Done when:** 3 fake questions produce 3 pending reviews; resuming all 3 writes 3 audit rows.
 
 ### 4C · Export approved answers (F8)
 **Files:** `src/trustdesk/questionnaire/xlsx.py` (`write_answers`)
 - [ ] Copy the original file, write only **approved** answers into the answer column
-- [ ] Never change layout; leave rejected/pending cells empty
+- [x] Never change layout; leave rejected/pending cells empty
 - **Done when:** test reopens the copy and sees answers in the right rows only.
 
 ### 4D · FastAPI service (D1 runtime, API table in the Technical design tab)
 **Files:** `src/trustdesk/api/app.py`, `tests/test_api.py`
-- [ ] `python -m uv add fastapi uvicorn` and check imports under Smart App Control
+- [x] `python -m uv add fastapi uvicorn` and check imports under Smart App Control
 - [ ] Endpoints: `POST /questionnaires` (upload), `POST /questionnaires/{id}/run`,
       `GET /questionnaires/{id}`, `GET /questions/{qid}`, `POST /questions/{qid}/review`,
       `GET /questionnaires/{id}/export`, `GET /audit`, `GET /health`
