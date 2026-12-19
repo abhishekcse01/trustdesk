@@ -1,6 +1,6 @@
 """FastAPI service (roadmap task 4D). Endpoint plan from the Technical design tab.
 
-Only /health and the upload are implemented so far; see the status table in docs/ROADMAP.md.
+Only /health, upload and run are implemented so far; see the status table in docs/ROADMAP.md.
 
 | Method | Path                               | Does                                       |
 | ------ | ---------------------------------- | ------------------------------------------ |
@@ -21,12 +21,14 @@ come in phase 5.
 # No `from __future__ import annotations` here: FastAPI must see the real UploadFile type,
 # which is imported inside create_app.
 import shutil
+import threading
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 from zipfile import BadZipFile
 
+from trustdesk.graph.questionnaire import start
 from trustdesk.questionnaire.xlsx import QuestionnaireError, detect_columns, load_questions
 
 
@@ -41,6 +43,9 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
     cfg = settings()
     root = upload_dir or path(cfg.data_dir) / "questionnaires"
     app.state.questionnaires = {}  # id -> (file, mapping, rows); lost on restart
+    app.state.runs = {}  # id -> QuestionnaireRun
+    app.state.graph = None
+    run_lock = threading.Lock()
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -71,5 +76,31 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
             raise HTTPException(status_code=400, detail=detail) from e
         app.state.questionnaires[questionnaire_id] = (source, mapping, rows)
         return {"id": questionnaire_id, "mapping": asdict(mapping), "questions": len(rows)}
+
+    def get_graph() -> Any:
+        if app.state.graph is None:  # built on first use: it loads the models
+            if deps is None:
+                from trustdesk.graph.runtime import open_graph
+
+                app.state.graph, _ = open_graph(cfg)  # connection lives as long as the app
+            else:
+                from langgraph.checkpoint.memory import InMemorySaver
+
+                from trustdesk.graph.build import build_graph
+
+                app.state.graph = build_graph(deps, InMemorySaver())
+        return app.state.graph
+
+    @app.post("/questionnaires/{questionnaire_id}/run")
+    def run_questionnaire(questionnaire_id: str) -> dict[str, Any]:
+        if questionnaire_id not in app.state.questionnaires:
+            raise HTTPException(status_code=404, detail="Unknown questionnaire id")
+        with run_lock:  # two requests at once must not run the same questions twice
+            if questionnaire_id in app.state.runs:
+                raise HTTPException(status_code=409, detail="This questionnaire was already run")
+            _, _, rows = app.state.questionnaires[questionnaire_id]
+            run = start(get_graph(), questionnaire_id, rows)
+            app.state.runs[questionnaire_id] = run
+        return {"id": questionnaire_id, "pending": len(run.pending), "finished": len(run.finished)}
 
     return app
