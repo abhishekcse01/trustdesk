@@ -1,6 +1,6 @@
 """FastAPI service (roadmap task 4D). Endpoint plan from the Technical design tab.
 
-Only /health, upload and run are implemented so far; see the status table in docs/ROADMAP.md.
+Implemented so far: health, upload, run, progress. See the status table in docs/ROADMAP.md.
 
 | Method | Path                               | Does                                       |
 | ------ | ---------------------------------- | ------------------------------------------ |
@@ -22,6 +22,7 @@ come in phase 5.
 # which is imported inside create_app.
 import shutil
 import threading
+from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -102,5 +103,27 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
             run = start(get_graph(), questionnaire_id, rows)
             app.state.runs[questionnaire_id] = run
         return {"id": questionnaire_id, "pending": len(run.pending), "finished": len(run.finished)}
+
+    @app.get("/questionnaires/{questionnaire_id}")
+    def progress(questionnaire_id: str) -> dict[str, Any]:
+        if questionnaire_id not in app.state.questionnaires:
+            raise HTTPException(status_code=404, detail="Unknown questionnaire id")
+        _, _, rows = app.state.questionnaires[questionnaire_id]
+        run = app.state.runs.get(questionnaire_id)
+        statuses: dict[int, str] = {}  # row -> pending / approved / rejected
+        if run is not None:
+            statuses = {p.row: "pending" for p in list(run.pending)}
+            statuses |= {row: state["status"] for row, state in list(run.finished.items())}
+        items = [
+            {
+                "thread_id": f"{questionnaire_id}-{r.row}",
+                "row": r.row,
+                "question": r.text,
+                "status": statuses.get(r.row, "not_run"),
+            }
+            for r in rows
+        ]
+        counts = Counter(item["status"] for item in items)
+        return {"id": questionnaire_id, "counts": dict(counts), "items": items}
 
     return app

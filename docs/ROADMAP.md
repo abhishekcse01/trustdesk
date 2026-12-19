@@ -36,8 +36,8 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4D.1 Packages + `GET /health` | ✅ | |
 | 4D.2 `POST /questionnaires` (upload) | ✅ | Uploads are held in memory; lost on restart |
 | 4D.3 `POST /questionnaires/{id}/run` | ✅ | Runs inside the request; slow with the real model |
-| 4D.4 `GET /questionnaires/{id}` | ⬜ | **Next** |
-| 4D.5 `GET /questions/{thread_id}` | ⬜ | |
+| 4D.4 `GET /questionnaires/{id}` | ✅ | |
+| 4D.5 `GET /questions/{thread_id}` | ⬜ | **Next** |
 | 4D.6 `POST /questions/{thread_id}/review` | ⬜ | |
 | 4D.7 `GET /questionnaires/{id}/export` | ⬜ | |
 | 4D.8 `GET /audit` | ⬜ | |
