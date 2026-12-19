@@ -34,7 +34,17 @@ def start(graph: Any, questionnaire_id: str, rows: list[QuestionRow]) -> Questio
     Hint: `state = graph.invoke({"question_id": ..., "question": row.text}, config)` and read
     `state["__interrupt__"][0].value`. See cli.run_cmd for a working single-question example.
     """
-    raise NotImplementedError("Roadmap 4B: implement start")
+    run = QuestionnaireRun(questionnaire_id)
+    for row in rows:
+        thread_id = f"{questionnaire_id}-{row.row}"
+        config = {"configurable": {"thread_id": thread_id}}
+        state = graph.invoke({"question_id": thread_id, "question": row.text}, config)
+        if "__interrupt__" in state:
+            payload = state["__interrupt__"][0].value
+            run.pending.append(PendingReview(thread_id, row.row, payload))
+        else:
+            run.finished[row.row] = state
+    return run
 
 
 def resume(graph: Any, run: QuestionnaireRun, thread_id: str, decision: dict[str, Any]) -> None:

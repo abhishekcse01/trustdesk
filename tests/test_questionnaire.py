@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-import pytest
-
 from trustdesk.questionnaire.xlsx import ColumnMapping, QuestionRow
 
 
@@ -57,7 +55,6 @@ def test_write_answers_only_touches_answer_cells(tmp_path: Path) -> None:
     assert ws["C2"].value == "Is customer data encrypted at rest?"
 
 
-@pytest.mark.skip(reason="Roadmap 4B: implement graph.questionnaire.start/resume")
 def test_questionnaire_run_queues_and_resumes() -> None:
     from langgraph.checkpoint.memory import InMemorySaver
 
