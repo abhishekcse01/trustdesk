@@ -145,3 +145,31 @@ def test_review_edits_and_rejects_then_refuses_a_second_review(tmp_path: Path) -
     assert [e["decision"] for e in saved] == ["edit", "reject"]
     counts = client.get(f"/questionnaires/{qid}").json()["counts"]
     assert counts == {"approved": 1, "rejected": 1}
+
+
+def test_export_fills_only_approved_answers(tmp_path: Path) -> None:
+    from io import BytesIO
+
+    from fastapi.testclient import TestClient
+    from openpyxl import load_workbook
+
+    from tests.test_graph import GOOD, make_deps
+    from tests.test_questionnaire import make_sheet
+    from trustdesk.api.app import create_app
+
+    client = TestClient(create_app(make_deps(3.0, GOOD, []), upload_dir=tmp_path / "uploads"))
+    sheet = make_sheet(tmp_path / "q.xlsx")
+    qid = client.post("/questionnaires", files={"file": ("q.xlsx", sheet.read_bytes())}).json()[
+        "id"
+    ]
+    url = f"/questionnaires/{qid}/export"
+    assert client.get(url).status_code == 409  # not run yet
+    client.post(f"/questionnaires/{qid}/run")
+    edited = {"decision": "edit", "reviewer": "me", "text": "Yes, AES-256."}
+    client.post(f"/questions/{qid}-2/review", json=edited)  # row 4 stays pending
+
+    r = client.get(url)
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    ws = load_workbook(BytesIO(r.content))["Security"]
+    assert ws["D2"].value == "Yes, AES-256." and ws["D4"].value is None
+    assert client.get("/questionnaires/nope/export").status_code == 404

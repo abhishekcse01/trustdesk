@@ -39,8 +39,8 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4D.4 `GET /questionnaires/{id}` | ✅ | |
 | 4D.5 `GET /questions/{thread_id}` | ✅ | |
 | 4D.6 `POST /questions/{thread_id}/review` | ✅ | |
-| 4D.7 `GET /questionnaires/{id}/export` | ⬜ | **Next** |
-| 4D.8 `GET /audit` | ⬜ | |
+| 4D.7 `GET /questionnaires/{id}/export` | ✅ | |
+| 4D.8 `GET /audit` | ⬜ | **Next** |
 | 4E Review UI | ⬜ | Needs 4D |
 | 4F Verifier before/after eval | ⬜ | Uses paid Gemini calls |
 | 4G Stronger entailment | ⬜ | |

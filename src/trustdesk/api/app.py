@@ -1,6 +1,6 @@
 """FastAPI service (roadmap task 4D). Endpoint plan from the Technical design tab.
 
-Still missing: export and audit. See the status table in docs/ROADMAP.md.
+Still missing: audit. See the status table in docs/ROADMAP.md.
 
 | Method | Path                               | Does                                       |
 | ------ | ---------------------------------- | ------------------------------------------ |
@@ -32,7 +32,12 @@ from zipfile import BadZipFile
 from pydantic import BaseModel, Field, model_validator
 
 from trustdesk.graph.questionnaire import resume, start
-from trustdesk.questionnaire.xlsx import QuestionnaireError, detect_columns, load_questions
+from trustdesk.questionnaire.xlsx import (
+    QuestionnaireError,
+    detect_columns,
+    load_questions,
+    write_answers,
+)
 
 
 class ReviewDecision(BaseModel):
@@ -50,7 +55,7 @@ class ReviewDecision(BaseModel):
 def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
     """Return a FastAPI app. `deps` lets tests inject fakes (see tests/test_graph.py)."""
     import httpx
-    from fastapi import FastAPI, HTTPException, UploadFile
+    from fastapi import FastAPI, HTTPException, Response, UploadFile
 
     from trustdesk.config import path, settings
 
@@ -62,6 +67,7 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
     app.state.graph = None
     run_lock = threading.Lock()
     review_lock = threading.Lock()
+    export_lock = threading.Lock()
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -168,5 +174,29 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
                 return question(thread_id)
         question(thread_id)  # raises 404 if the question does not exist
         raise HTTPException(status_code=409, detail="This question was already reviewed")
+
+    @app.get("/questionnaires/{questionnaire_id}/export")
+    def export(questionnaire_id: str) -> Response:
+        if questionnaire_id not in app.state.questionnaires:
+            raise HTTPException(status_code=404, detail="Unknown questionnaire id")
+        run = app.state.runs.get(questionnaire_id)
+        if run is None:
+            raise HTTPException(status_code=409, detail="Run the questionnaire first")
+        source, mapping, _ = app.state.questionnaires[questionnaire_id]
+        answers = {
+            row: state["final_answer"]
+            for row, state in list(run.finished.items())
+            if state["status"] == "approved"
+        }
+        with export_lock:  # two downloads must not write the same file at once
+            out = write_answers(source, source.with_name("export.xlsx"), mapping, answers)
+            content = out.read_bytes()
+        return Response(
+            content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="answers-{questionnaire_id}.xlsx"'
+            },
+        )
 
     return app
