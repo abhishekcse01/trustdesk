@@ -138,7 +138,9 @@ def write_answers(src: Path, dest: Path, mapping: ColumnMapping, answers: dict[i
             )
         ws = wb[mapping.sheet]
         for row, text in answers.items():
-            ws[f"{mapping.answer_col}{row}"] = text
+            cell = ws[f"{mapping.answer_col}{row}"]
+            cell.value = text
+            cell.data_type = "s"  # plain text, so a leading "=" is never run as a formula
         wb.save(dest)
     finally:
         wb.close()

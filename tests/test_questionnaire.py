@@ -71,6 +71,18 @@ def test_write_answers_only_touches_answer_cells(tmp_path: Path) -> None:
     assert ws["C2"].value == "Is customer data encrypted at rest?"
 
 
+def test_write_answers_stores_formula_like_text_as_text(tmp_path: Path) -> None:
+    from openpyxl import load_workbook
+
+    from trustdesk.questionnaire.xlsx import write_answers
+
+    text = '=HYPERLINK("https://example.com", "Yes")'
+    src = make_sheet(tmp_path / "q.xlsx")
+    out = write_answers(src, tmp_path / "out.xlsx", ColumnMapping("Security", "C", "D"), {2: text})
+    cell = load_workbook(out)["Security"]["D2"]
+    assert cell.data_type == "s" and cell.value == text  # "f" would mean a live formula
+
+
 def test_questionnaire_run_queues_and_resumes() -> None:
     from langgraph.checkpoint.memory import InMemorySaver
 
