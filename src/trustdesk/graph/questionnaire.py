@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from langgraph.types import Command
+
 from trustdesk.questionnaire.xlsx import QuestionRow
 
 
@@ -52,4 +54,12 @@ def resume(graph: Any, run: QuestionnaireRun, thread_id: str, decision: dict[str
 
     Hint: `graph.invoke(Command(resume=decision), {"configurable": {"thread_id": thread_id}})`.
     """
-    raise NotImplementedError("Roadmap 4B: implement resume")
+    item = next((p for p in run.pending if p.thread_id == thread_id), None)
+    if item is None:
+        raise KeyError(f"No pending review with thread_id '{thread_id}'")
+    if decision.get("decision") not in {"approve", "edit", "reject"}:
+        raise ValueError("review decision must be approve, edit or reject")
+    config = {"configurable": {"thread_id": thread_id}}
+    state = graph.invoke(Command(resume=decision), config)
+    run.pending.remove(item)
+    run.finished[item.row] = state
