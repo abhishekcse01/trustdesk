@@ -32,7 +32,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4A Questionnaire import | ✅ | |
 | 4B Questionnaire graph | ✅ | Sequential loop; `Send` fan-out is optional |
 | 4C Export answers (function) | ✅ | The 4D export endpoint must pass only approved answers |
-| 4D FastAPI service | 🔨 | See the steps below |
+| 4D FastAPI service | ✅ | No login yet (roles are phase 5) |
 | 4D.1 Packages + `GET /health` | ✅ | |
 | 4D.2 `POST /questionnaires` (upload) | ✅ | Uploads are held in memory; lost on restart |
 | 4D.3 `POST /questionnaires/{id}/run` | ✅ | Runs inside the request; slow with the real model |
@@ -40,8 +40,8 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4D.5 `GET /questions/{thread_id}` | ✅ | |
 | 4D.6 `POST /questions/{thread_id}/review` | ✅ | |
 | 4D.7 `GET /questionnaires/{id}/export` | ✅ | |
-| 4D.8 `GET /audit` | ⬜ | **Next** |
-| 4E Review UI | ⬜ | Needs 4D |
+| 4D.8 `GET /audit` | ✅ | |
+| 4E Review UI | ⬜ | **Next** |
 | 4F Verifier before/after eval | ⬜ | Uses paid Gemini calls |
 | 4G Stronger entailment | ⬜ | |
 | Phase 5 Governance and safety | ⬜ | |
@@ -72,18 +72,18 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 
 ### 4C · Export approved answers (F8)
 **Files:** `src/trustdesk/questionnaire/xlsx.py` (`write_answers`)
-- [ ] Copy the original file, write only **approved** answers into the answer column
+- [x] Copy the original file, write only **approved** answers into the answer column
 - [x] Never change layout; leave rejected/pending cells empty
 - **Done when:** test reopens the copy and sees answers in the right rows only.
 
 ### 4D · FastAPI service (D1 runtime, API table in the Technical design tab)
 **Files:** `src/trustdesk/api/app.py`, `tests/test_api.py`
 - [x] `python -m uv add fastapi uvicorn` and check imports under Smart App Control
-- [ ] Endpoints: `POST /questionnaires` (upload), `POST /questionnaires/{id}/run`,
+- [x] Endpoints: `POST /questionnaires` (upload), `POST /questionnaires/{id}/run`,
       `GET /questionnaires/{id}`, `GET /questions/{qid}`, `POST /questions/{qid}/review`,
       `GET /questionnaires/{id}/export`, `GET /audit`, `GET /health`
-- [ ] Graph lives in the API process with the SQLite checkpointer
-- [ ] Test with FastAPI's `TestClient` and fake `Deps`
+- [x] Graph lives in the API process with the SQLite checkpointer
+- [x] Test with FastAPI's `TestClient` and fake `Deps`
 - **Done when:** upload → run → review → export works in a test.
 
 ### 4E · Review UI (F7)

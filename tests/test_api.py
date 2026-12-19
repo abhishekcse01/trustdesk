@@ -173,3 +173,33 @@ def test_export_fills_only_approved_answers(tmp_path: Path) -> None:
     ws = load_workbook(BytesIO(r.content))["Security"]
     assert ws["D2"].value == "Yes, AES-256." and ws["D4"].value is None
     assert client.get("/questionnaires/nope/export").status_code == 404
+
+
+def test_audit_lists_reviews_newest_first(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from tests.test_graph import GOOD, make_deps
+    from tests.test_questionnaire import make_sheet
+    from trustdesk.api.app import create_app
+    from trustdesk.store import audit
+
+    db = tmp_path / "audit.sqlite"
+    deps = replace(make_deps(3.0, GOOD, []), save=lambda e: audit.record(db, e))
+    client = TestClient(create_app(deps, upload_dir=tmp_path / "uploads", audit_db=db))
+    assert client.get("/audit").json() == []
+    sheet = make_sheet(tmp_path / "q.xlsx")
+    qid = client.post("/questionnaires", files={"file": ("q.xlsx", sheet.read_bytes())}).json()[
+        "id"
+    ]
+    client.post(f"/questionnaires/{qid}/run")
+    for row, decision in ((2, "approve"), (4, "reject")):
+        body = {"decision": decision, "reviewer": "me"}
+        client.post(f"/questions/{qid}-{row}/review", json=body)
+
+    rows = client.get("/audit").json()
+    assert [r["question_id"] for r in rows] == [f"{qid}-4", f"{qid}-2"]
+    assert rows[0]["status"] == "rejected" and len(rows[0]["payload_sha256"]) == 64
+    assert len(client.get("/audit?limit=1").json()) == 1
+    assert client.get("/audit?limit=0").status_code == 422

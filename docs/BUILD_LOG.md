@@ -8,7 +8,9 @@ Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayh
 - 4A, 4B, 4C: XLSX import and export, one graph thread per question, resume by `thread_id`.
 - A mistyped review decision left its thread unable to resume; `resume` now validates it first.
 - 4D started: added fastapi and python-multipart (both import under Smart App Control); `/health`.
-- 40 tests pass; ruff and strict mypy clean.
+- 4D finished: upload, run, progress, question, review, export and audit endpoints.
+- Fixed formula injection in the export: answers are stored as text, never as formulas.
+- 49 tests pass; ruff and strict mypy clean.
 
 ## Backlog from community feedback
 

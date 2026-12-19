@@ -1,6 +1,6 @@
 """FastAPI service (roadmap task 4D). Endpoint plan from the Technical design tab.
 
-Still missing: audit. See the status table in docs/ROADMAP.md.
+All endpoints below are implemented. See the status table in docs/ROADMAP.md.
 
 | Method | Path                               | Does                                       |
 | ------ | ---------------------------------- | ------------------------------------------ |
@@ -25,7 +25,7 @@ import threading
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 from zipfile import BadZipFile
 
@@ -38,6 +38,7 @@ from trustdesk.questionnaire.xlsx import (
     load_questions,
     write_answers,
 )
+from trustdesk.store import audit
 
 
 class ReviewDecision(BaseModel):
@@ -52,15 +53,18 @@ class ReviewDecision(BaseModel):
         return self
 
 
-def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
+def create_app(
+    deps: Any | None = None, upload_dir: Path | None = None, audit_db: Path | None = None
+) -> Any:
     """Return a FastAPI app. `deps` lets tests inject fakes (see tests/test_graph.py)."""
     import httpx
-    from fastapi import FastAPI, HTTPException, Response, UploadFile
+    from fastapi import FastAPI, HTTPException, Query, Response, UploadFile
 
     from trustdesk.config import path, settings
 
     app = FastAPI(title="TrustDesk")
     cfg = settings()
+    audit_path = audit_db or path(cfg.graph.audit_db)
     root = upload_dir or path(cfg.data_dir) / "questionnaires"
     app.state.questionnaires = {}  # id -> (file, mapping, rows); lost on restart
     app.state.runs = {}  # id -> QuestionnaireRun
@@ -198,5 +202,9 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
                 "Content-Disposition": f'attachment; filename="answers-{questionnaire_id}.xlsx"'
             },
         )
+
+    @app.get("/audit")
+    def audit_log(limit: Annotated[int, Query(ge=1, le=200)] = 20) -> list[dict[str, Any]]:
+        return audit.recent(audit_path, limit)  # newest first
 
     return app
