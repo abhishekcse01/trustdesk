@@ -82,3 +82,66 @@ def test_progress_shows_status_before_and_after_run(tmp_path: Path) -> None:
     assert body["counts"] == {"pending": 2}
     assert [i["thread_id"] for i in body["items"]] == [f"{qid}-2", f"{qid}-4"]
     assert client.get("/questionnaires/nope").status_code == 404
+
+
+def test_question_shows_draft_while_pending_and_answer_after_review(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from tests.test_graph import GOOD, make_deps
+    from tests.test_questionnaire import make_sheet
+    from trustdesk.api.app import create_app
+    from trustdesk.graph.questionnaire import resume
+
+    app = create_app(make_deps(3.0, GOOD, []), upload_dir=tmp_path / "uploads")
+    client = TestClient(app)
+    sheet = make_sheet(tmp_path / "q.xlsx")
+    qid = client.post("/questionnaires", files={"file": ("q.xlsx", sheet.read_bytes())}).json()[
+        "id"
+    ]
+    assert client.get(f"/questions/{qid}-2").status_code == 404  # not run yet
+    client.post(f"/questionnaires/{qid}/run")
+
+    body = client.get(f"/questions/{qid}-2").json()
+    assert body["status"] == "pending"
+    assert body["draft"]["answer_text"] == GOOD.answer_text
+    assert body["verification"]["route"] == "review"
+    assert body["sources"][0]["chunk_id"] == "c1"
+
+    decision = {"decision": "approve", "reviewer": "me"}
+    resume(app.state.graph, app.state.runs[qid], f"{qid}-2", decision)
+    body = client.get(f"/questions/{qid}-2").json()
+    assert body["status"] == "approved" and body["final_answer"] == GOOD.answer_text
+    assert client.get(f"/questions/{qid}-99").status_code == 404
+
+
+def test_review_edits_and_rejects_then_refuses_a_second_review(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from tests.test_graph import GOOD, make_deps
+    from tests.test_questionnaire import make_sheet
+    from trustdesk.api.app import create_app
+
+    saved: list[dict] = []
+    client = TestClient(create_app(make_deps(3.0, GOOD, saved), upload_dir=tmp_path / "uploads"))
+    sheet = make_sheet(tmp_path / "q.xlsx")
+    qid = client.post("/questionnaires", files={"file": ("q.xlsx", sheet.read_bytes())}).json()[
+        "id"
+    ]
+    client.post(f"/questionnaires/{qid}/run")
+    url = f"/questions/{qid}-2/review"
+
+    assert client.post(url, json={"decision": "aprove", "reviewer": "me"}).status_code == 422
+    assert client.post(url, json={"decision": "edit", "reviewer": "me"}).status_code == 422
+    assert not saved
+
+    edited = {"decision": "edit", "reviewer": "me", "text": "Yes, AES-256."}
+    r = client.post(url, json=edited)
+    assert r.json()["status"] == "approved" and r.json()["final_answer"] == "Yes, AES-256."
+    rejected = {"decision": "reject", "reviewer": "me"}
+    assert client.post(f"/questions/{qid}-4/review", json=rejected).json()["status"] == "rejected"
+
+    assert client.post(url, json=edited).status_code == 409
+    assert client.post(f"/questions/{qid}-99/review", json=rejected).status_code == 404
+    assert [e["decision"] for e in saved] == ["edit", "reject"]
+    counts = client.get(f"/questionnaires/{qid}").json()["counts"]
+    assert counts == {"approved": 1, "rejected": 1}

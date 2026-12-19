@@ -1,6 +1,6 @@
 """FastAPI service (roadmap task 4D). Endpoint plan from the Technical design tab.
 
-Implemented so far: health, upload, run, progress. See the status table in docs/ROADMAP.md.
+Still missing: export and audit. See the status table in docs/ROADMAP.md.
 
 | Method | Path                               | Does                                       |
 | ------ | ---------------------------------- | ------------------------------------------ |
@@ -25,12 +25,26 @@ import threading
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 from zipfile import BadZipFile
 
-from trustdesk.graph.questionnaire import start
+from pydantic import BaseModel, Field, model_validator
+
+from trustdesk.graph.questionnaire import resume, start
 from trustdesk.questionnaire.xlsx import QuestionnaireError, detect_columns, load_questions
+
+
+class ReviewDecision(BaseModel):
+    decision: Literal["approve", "edit", "reject"]
+    reviewer: str = Field(min_length=1)
+    text: str = ""  # the reviewer's own answer, used only with "edit"
+
+    @model_validator(mode="after")
+    def edit_needs_text(self) -> "ReviewDecision":
+        if self.decision == "edit" and not self.text.strip():
+            raise ValueError("an edit needs the new answer in 'text'")
+        return self
 
 
 def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
@@ -47,6 +61,7 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
     app.state.runs = {}  # id -> QuestionnaireRun
     app.state.graph = None
     run_lock = threading.Lock()
+    review_lock = threading.Lock()
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -125,5 +140,33 @@ def create_app(deps: Any | None = None, upload_dir: Path | None = None) -> Any:
         ]
         counts = Counter(item["status"] for item in items)
         return {"id": questionnaire_id, "counts": dict(counts), "items": items}
+
+    @app.get("/questions/{thread_id}")
+    def question(thread_id: str) -> dict[str, Any]:
+        run = app.state.runs.get(thread_id.rsplit("-", 1)[0])
+        if run is not None:
+            for p in list(run.pending):
+                if p.thread_id == thread_id:
+                    return {**p.payload, "thread_id": thread_id, "status": "pending"}
+            for row, state in list(run.finished.items()):
+                if f"{run.questionnaire_id}-{row}" == thread_id:
+                    keys = ("question", "draft", "checks", "verification", "guard_flags")
+                    return {
+                        **{key: state.get(key) for key in keys},
+                        "thread_id": thread_id,
+                        "status": state["status"],
+                        "final_answer": state["final_answer"],
+                    }
+        raise HTTPException(status_code=404, detail="Unknown question, or it has not been run")
+
+    @app.post("/questions/{thread_id}/review")
+    def review(thread_id: str, body: ReviewDecision) -> dict[str, Any]:
+        run = app.state.runs.get(thread_id.rsplit("-", 1)[0])
+        with review_lock:  # a double click must not review the same question twice
+            if run is not None and any(p.thread_id == thread_id for p in run.pending):
+                resume(get_graph(), run, thread_id, body.model_dump())
+                return question(thread_id)
+        question(thread_id)  # raises 404 if the question does not exist
+        raise HTTPException(status_code=409, detail="This question was already reviewed")
 
     return app
