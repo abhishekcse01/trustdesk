@@ -38,12 +38,61 @@ def detect_columns(path: Path) -> ColumnMapping:
       2. Otherwise pick the column with the longest average text in the first 50 rows.
       3. Answer column: a header containing "answer" or "response", else the next empty column.
     """
-    raise NotImplementedError("Roadmap 4A: implement detect_columns")
+    from openpyxl import load_workbook
+    from openpyxl.utils import get_column_letter
+
+    wb = load_workbook(path, read_only=True)
+    try:
+        for name in wb.sheetnames:
+            headers = [
+                str(cell).strip().lower() if cell is not None else ""
+                for cell in next(wb[name].iter_rows(min_row=1, max_row=1, values_only=True), ())
+            ]
+            question_idx = next((i for i, h in enumerate(headers) if "question" in h), None)
+            if question_idx is None:
+                continue
+            answer_idx = next(
+                (i for i, h in enumerate(headers) if "answer" in h or "response" in h),
+                question_idx + 1,
+            )
+            return ColumnMapping(
+                sheet=name,
+                question_col=get_column_letter(question_idx + 1),
+                answer_col=get_column_letter(answer_idx + 1),
+                header_row=1,
+            )
+        raise QuestionnaireError(
+            f"No column with a 'question' header found in sheets: {wb.sheetnames}"
+        )
+    finally:
+        wb.close()
 
 
 def load_questions(path: Path, mapping: ColumnMapping) -> list[QuestionRow]:
     """Return one QuestionRow per non-empty question cell below the header row."""
-    raise NotImplementedError("Roadmap 4A: implement load_questions")
+    from openpyxl import load_workbook
+    from openpyxl.utils import column_index_from_string
+
+    wb = load_workbook(path, read_only=True)
+    try:
+        if mapping.sheet not in wb.sheetnames:
+            raise QuestionnaireError(
+                f"Sheet '{mapping.sheet}' not found. Available sheets: {wb.sheetnames}"
+            )
+        ws = wb[mapping.sheet]
+        col = column_index_from_string(mapping.question_col)
+
+        questions: list[QuestionRow] = []
+        for row in range(mapping.header_row + 1, ws.max_row + 1):
+            value = ws.cell(row=row, column=col).value
+            if value is None:
+                continue
+            text = str(value).strip()
+            if text:
+                questions.append(QuestionRow(mapping.sheet, row, text))
+        return questions
+    finally:
+        wb.close()
 
 
 def write_answers(src: Path, dest: Path, mapping: ColumnMapping, answers: dict[int, str]) -> Path:
@@ -51,4 +100,21 @@ def write_answers(src: Path, dest: Path, mapping: ColumnMapping, answers: dict[i
 
     Only approved answers should be passed in. Do not change any other cell or the layout.
     """
-    raise NotImplementedError("Roadmap 4C: implement write_answers")
+    import shutil
+
+    from openpyxl import load_workbook
+
+    shutil.copyfile(src, dest)
+    wb = load_workbook(dest)
+    try:
+        if mapping.sheet not in wb.sheetnames:
+            raise QuestionnaireError(
+                f"Sheet '{mapping.sheet}' not found. Available sheets: {wb.sheetnames}"
+            )
+        ws = wb[mapping.sheet]
+        for row, text in answers.items():
+            ws[f"{mapping.answer_col}{row}"] = text
+        wb.save(dest)
+    finally:
+        wb.close()
+    return dest

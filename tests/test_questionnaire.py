@@ -22,7 +22,6 @@ def make_sheet(path: Path) -> Path:
     return path
 
 
-@pytest.mark.skip(reason="Roadmap 4A: implement detect_columns, then remove this marker")
 def test_detect_columns(tmp_path: Path) -> None:
     from trustdesk.questionnaire.xlsx import detect_columns
 
@@ -30,7 +29,6 @@ def test_detect_columns(tmp_path: Path) -> None:
     assert m == ColumnMapping(sheet="Security", question_col="C", answer_col="D", header_row=1)
 
 
-@pytest.mark.skip(reason="Roadmap 4A: implement load_questions, then remove this marker")
 def test_load_questions_skips_header_and_blanks(tmp_path: Path) -> None:
     from trustdesk.questionnaire.xlsx import load_questions
 
@@ -41,7 +39,6 @@ def test_load_questions_skips_header_and_blanks(tmp_path: Path) -> None:
     ]
 
 
-@pytest.mark.skip(reason="Roadmap 4C: implement write_answers, then remove this marker")
 def test_write_answers_only_touches_answer_cells(tmp_path: Path) -> None:
     from openpyxl import load_workbook
 
