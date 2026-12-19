@@ -61,9 +61,34 @@ def detect_columns(path: Path) -> ColumnMapping:
                 answer_col=get_column_letter(answer_idx + 1),
                 header_row=1,
             )
-        raise QuestionnaireError(
-            f"No column with a 'question' header found in sheets: {wb.sheetnames}"
-        )
+        # Fallback: no "question" header anywhere, so pick the column with the longest text.
+        best_length = 0.0
+        best: ColumnMapping | None = None
+        for name in wb.sheetnames:
+            rows = list(wb[name].iter_rows(min_row=1, max_row=51, values_only=True))
+            if not rows:
+                continue
+            headers = [str(cell).lower() if cell is not None else "" for cell in rows[0]]
+            for i, header in enumerate(headers):
+                if "answer" in header or "response" in header:
+                    continue
+                texts = [str(r[i]).strip() for r in rows[1:] if isinstance(r[i], str)]
+                texts = [t for t in texts if t]
+                if not texts:
+                    continue
+                length = sum(len(t) for t in texts) / len(texts)
+                if length > best_length:
+                    answer_idx = next(
+                        (j for j, h in enumerate(headers) if "answer" in h or "response" in h),
+                        i + 1,
+                    )
+                    best_length = length
+                    best = ColumnMapping(
+                        name, get_column_letter(i + 1), get_column_letter(answer_idx + 1)
+                    )
+        if best is None:
+            raise QuestionnaireError(f"No question column found in sheets: {wb.sheetnames}")
+        return best
     finally:
         wb.close()
 

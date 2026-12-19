@@ -27,6 +27,22 @@ def test_detect_columns(tmp_path: Path) -> None:
     assert m == ColumnMapping(sheet="Security", question_col="C", answer_col="D", header_row=1)
 
 
+def test_detect_columns_falls_back_to_longest_text(tmp_path: Path) -> None:
+    from openpyxl import Workbook
+
+    from trustdesk.questionnaire.xlsx import detect_columns
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Security"
+    ws.append(["ID", "Item", "Reply"])
+    ws.append(["1", "Is customer data encrypted at rest?", None])
+    wb.save(tmp_path / "q.xlsx")
+
+    m = detect_columns(tmp_path / "q.xlsx")
+    assert m == ColumnMapping(sheet="Security", question_col="B", answer_col="C", header_row=1)
+
+
 def test_load_questions_skips_header_and_blanks(tmp_path: Path) -> None:
     from trustdesk.questionnaire.xlsx import load_questions
 
