@@ -65,6 +65,18 @@ class GraphCfg(BaseModel):
     audit_db: str = "data/trustdesk.sqlite"
 
 
+class ApiUser(BaseModel):
+    """G5: one API user. Only the SHA-256 of the key is stored, never the key itself."""
+
+    name: str
+    role: Literal["sales", "security"]
+    key_sha256: str
+
+
+class ApiCfg(BaseModel):
+    users: list[ApiUser] = []  # empty = open dev mode (no login, anyone may do anything)
+
+
 class TracingCfg(BaseModel):
     service_name: str = "trustdesk"
     jsonl_dir: str = "reports/traces"
@@ -81,6 +93,7 @@ class Settings(BaseModel):
     llm: LlmCfg = LlmCfg()
     eval: EvalCfg = EvalCfg()
     graph: GraphCfg = GraphCfg()
+    api: ApiCfg = ApiCfg()
     tracing: TracingCfg = TracingCfg()
 
 

@@ -55,6 +55,15 @@ graph:
   checkpoint_db: data/checkpoints.sqlite
   audit_db: data/trustdesk.sqlite
 
+api:
+  # G5 roles. Empty = open dev mode. Each user sends their key in the X-API-Key header; only the
+  # key's SHA-256 goes here:  python -c "import hashlib;print(hashlib.sha256(b'KEY').hexdigest())"
+  #   sales    = upload, run, read, export        security = everything, plus review and audit
+  # users:
+  #   - {name: alice, role: sales, key_sha256: "<hash>"}
+  #   - {name: sam, role: security, key_sha256: "<hash>"}
+  users: []
+
 tracing:
   service_name: trustdesk
   jsonl_dir: reports/traces   # git-ignored; set OTEL_EXPORTER_OTLP_ENDPOINT to also export

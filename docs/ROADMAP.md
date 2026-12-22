@@ -45,7 +45,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
 | 4F Verifier before/after eval | 🔨 | `--graph` mode written (`evals/graph_mode.py`, `run_eval(use_graph=)`); still to run on the 10 phase 3 IDs (paid Gemini calls: needs your go-ahead) |
 | 4G Stronger entailment | ⬜ | |
-| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · rest ⬜ |
+| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
 
 ---
@@ -118,7 +118,8 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
       spaCy may be blocked; fallback: regex for emails, phones, keys). Extend `guard` node.
 - [ ] **Red-team suite (E8):** `evals/redteam/*.yaml` with injection in questions and in
       crawled text, PII questions, off-topic and jailbreak prompts; command `trustdesk redteam`.
-- [ ] **Roles (G5):** sales can draft, security can approve; enforce in the API.
+- [x] **Roles (G5):** sales can draft, security can approve; enforced in the API with `X-API-Key`
+      (config `api.users` stores SHA-256 of keys; no users configured = open dev mode).
 - [x] **Versioned prompts (G6):** move prompts to `src/trustdesk/agents/prompts/*.txt` with ids.
 - [ ] **CI eval gate (E7):** 30-question smoke eval in GitHub Actions, fail if faithfulness
       drops > 5 points (needs a Gemini key as a repo secret, budget-capped).

@@ -8,6 +8,11 @@ Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayh
 - PR #1 (4A–4E, PII flags, local-only mode) merged to `main`.
 - 4F code: `trustdesk eval --graph` answers through the graph, auto-approves at the review
   pause, and keeps eval answers out of the audit log. The before/after run is still to do.
+- G5: roles. `api.users` in config (name, role, SHA-256 of the key); `X-API-Key` header. Sales can
+  upload, run, read and export; security can also review and read the audit log. The audit
+  reviewer is the key owner's name, not the name in the request body. No users configured =
+  open dev mode (the default, so the page and tests work as before). The review page has an
+  API key field and downloads the export with the key.
 - G6: the answer, judge and reference prompts moved to `agents/prompts/<id>.txt`; text is
   byte-identical to before. Bump the version constant when adding a new file.
 

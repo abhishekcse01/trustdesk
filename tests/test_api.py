@@ -258,3 +258,54 @@ def test_reviewed_question_still_lists_its_sources(tmp_path: Path) -> None:
     assert body["sources"] == [
         {"chunk_id": "c1", "url": "https://example.com/enc", "section": "Enc > Rest"}
     ]
+
+
+def test_roles_sales_drafts_security_approves(tmp_path: Path) -> None:
+    import hashlib
+
+    from fastapi.testclient import TestClient
+
+    from tests.test_graph import GOOD, make_deps
+    from tests.test_questionnaire import make_sheet
+    from trustdesk.api.app import create_app
+    from trustdesk.config import ApiUser
+
+    def user(name: str, role: str, key: str) -> ApiUser:
+        return ApiUser(name=name, role=role, key_sha256=hashlib.sha256(key.encode()).hexdigest())  # type: ignore[arg-type]
+
+    users = [user("alice", "sales", "sales-key"), user("sam", "security", "sec-key")]
+    from dataclasses import replace
+
+    from trustdesk.store import audit
+
+    db = tmp_path / "audit.sqlite"
+    deps = replace(make_deps(3.0, GOOD, []), save=lambda e: audit.record(db, e))
+    app = create_app(deps, upload_dir=tmp_path / "uploads", audit_db=db, users=users)
+    client = TestClient(app)
+    sales, sec = {"X-API-Key": "sales-key"}, {"X-API-Key": "sec-key"}
+    sheet = make_sheet(tmp_path / "q.xlsx").read_bytes()
+
+    assert client.get("/health").status_code == 200  # open
+    assert client.get("/").status_code == 200  # the page itself is open
+    assert client.post("/questionnaires", files={"file": ("q.xlsx", sheet)}).status_code == 401
+    bad = {"X-API-Key": "nope"}
+    assert (
+        client.post("/questionnaires", files={"file": ("q.xlsx", sheet)}, headers=bad).status_code
+        == 401
+    )
+
+    qid = client.post("/questionnaires", files={"file": ("q.xlsx", sheet)}, headers=sales).json()[
+        "id"
+    ]
+    assert client.post(f"/questionnaires/{qid}/run", headers=sales).status_code == 200
+    assert client.get(f"/questionnaires/{qid}", headers=sales).status_code == 200
+
+    decision = {"decision": "approve", "reviewer": "someone-else"}
+    url = f"/questions/{qid}-2/review"
+    assert client.post(url, json=decision, headers=sales).status_code == 403
+    assert client.get("/audit", headers=sales).status_code == 403
+
+    assert client.post(url, json=decision, headers=sec).status_code == 200
+    audit_rows = client.get("/audit", headers=sec).json()
+    assert audit_rows[0]["reviewer"] == "sam"  # the key's owner, not the name in the body
+    assert client.get(f"/questionnaires/{qid}/export", headers=sales).status_code == 200
