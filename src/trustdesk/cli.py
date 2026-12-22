@@ -63,12 +63,20 @@ def eval_cmd(
     ids: str | None = typer.Option(None, help="Comma-separated question IDs"),
     no_judge: bool = typer.Option(False, help="Skip the LLM judge"),
     verified_only: bool = typer.Option(False, help="Only human-verified references"),
+    graph: bool = typer.Option(False, help="Answer through the graph (Verifier) and auto-approve"),
 ) -> None:
     """Run the golden set, judge it, and write reports/evals/eval-<time>.md."""
     from trustdesk.evals.run import run_eval
 
     summary, report = run_eval(
-        config.settings(), mode, limit, _ids(ids), not no_judge, verified_only, log=console.print
+        config.settings(),
+        mode,
+        limit,
+        _ids(ids),
+        not no_judge,
+        verified_only,
+        log=console.print,
+        use_graph=graph,
     )
     console.print_json(json.dumps(summary))
     console.print(f"[green]Report: {report}[/]")

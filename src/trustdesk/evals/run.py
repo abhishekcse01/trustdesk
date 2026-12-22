@@ -13,6 +13,7 @@ from typing import Any
 from trustdesk.agents.answer import PROMPT_VERSION, answer
 from trustdesk.config import Settings, api_model, path
 from trustdesk.evals.golden import load_references
+from trustdesk.evals.graph_mode import answer_via_graph
 from trustdesk.evals.judge import JUDGE_VERSION, judge
 from trustdesk.evals.metrics import cohen_kappa, summarize
 from trustdesk.telemetry import flush
@@ -26,6 +27,7 @@ def run_eval(
     use_judge: bool = True,
     verified_only: bool = False,
     log: Callable[[str], None] = print,
+    use_graph: bool = False,
 ) -> tuple[dict[str, Any], Path]:
     refs = [r for r in load_references().values() if (not ids or r.id in ids)]
     if verified_only:
@@ -36,12 +38,28 @@ def run_eval(
     drafter = api_model("drafter") if mode == "api" else cfg.llm.drafter
     judge_model = api_model("judge") if use_judge else ""
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    graph = None
+    if use_graph:
+        if mode != "local":
+            raise SystemExit("--graph runs the local drafter only; use --mode local.")
+        from dataclasses import replace
+
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        from trustdesk.graph.build import build_graph
+        from trustdesk.graph.runtime import real_deps
+
+        # No-op save keeps eval answers out of the real audit log; in-memory checkpoints.
+        graph = build_graph(replace(real_deps(cfg), save=lambda entry: "eval"), InMemorySaver())
     out = path("reports/runs") / f"eval-{stamp}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
     with out.open("w", encoding="utf-8") as f:
         for i, ref in enumerate(refs, 1):
-            res = answer(ref.question, cfg, drafter=drafter)
+            if graph is not None:
+                res = answer_via_graph(ref.question, f"eval-{stamp}-{ref.id}", graph, drafter)
+            else:
+                res = answer(ref.question, cfg, drafter=drafter)
             row: dict[str, Any] = {
                 "id": ref.id,
                 "domain": ref.domain,
@@ -79,7 +97,7 @@ def run_eval(
     summary.update(
         {
             "run": stamp,
-            "mode": mode,
+            "mode": f"{mode}+graph" if use_graph else mode,
             "drafter": drafter,
             "judge": judge_model,
             "prompt_version": PROMPT_VERSION,

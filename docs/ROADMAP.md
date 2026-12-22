@@ -24,7 +24,8 @@ function, remove the `skip` marker, and make the test pass.
 
 ## Status (start here)
 
-Last updated 2026-12-19. Update this table whenever a task changes state.
+Last updated 2026-12-22. Phases 4A–4E and the first Phase 5 items are merged to `main`
+(PR #1). Update this table whenever a task changes state.
 Status: ✅ done · 🔨 in progress · ⬜ not started.
 
 | Task | Status | Notes |
@@ -42,7 +43,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4D.7 `GET /questionnaires/{id}/export` | ✅ | |
 | 4D.8 `GET /audit` | ✅ | |
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
-| 4F Verifier before/after eval | ⬜ | **Next**. Uses paid Gemini calls: needs your go-ahead |
+| 4F Verifier before/after eval | 🔨 | `--graph` mode written (`evals/graph_mode.py`, `run_eval(use_graph=)`); still to run on the 10 phase 3 IDs (paid Gemini calls: needs your go-ahead) |
 | 4G Stronger entailment | ⬜ | |
 | Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
@@ -95,7 +96,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 - **Done when:** you can review a 5-question sheet end to end in the browser.
 
 ### 4F · Verifier before/after eval (E3, small)
-- [ ] Add `--graph` mode to `trustdesk eval` that answers through the graph and auto-resumes
+- [x] Add `--graph` mode to `trustdesk eval` that answers through the graph and auto-resumes
       with `approve` (no human), so the judge scores the verifier's effect
 - [ ] Run on the same 10 IDs as phase 3 (about 10 Gemini calls)
 - **Done when:** report compares correct-abstention and correctness with and without the Verifier.
