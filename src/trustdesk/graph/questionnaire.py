@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from langgraph.types import Command
+
 from trustdesk.questionnaire.xlsx import QuestionRow
 
 
@@ -34,7 +36,17 @@ def start(graph: Any, questionnaire_id: str, rows: list[QuestionRow]) -> Questio
     Hint: `state = graph.invoke({"question_id": ..., "question": row.text}, config)` and read
     `state["__interrupt__"][0].value`. See cli.run_cmd for a working single-question example.
     """
-    raise NotImplementedError("Roadmap 4B: implement start")
+    run = QuestionnaireRun(questionnaire_id)
+    for row in rows:
+        thread_id = f"{questionnaire_id}-{row.row}"
+        config = {"configurable": {"thread_id": thread_id}}
+        state = graph.invoke({"question_id": thread_id, "question": row.text}, config)
+        if "__interrupt__" in state:
+            payload = state["__interrupt__"][0].value
+            run.pending.append(PendingReview(thread_id, row.row, payload))
+        else:
+            run.finished[row.row] = state
+    return run
 
 
 def resume(graph: Any, run: QuestionnaireRun, thread_id: str, decision: dict[str, Any]) -> None:
@@ -42,4 +54,12 @@ def resume(graph: Any, run: QuestionnaireRun, thread_id: str, decision: dict[str
 
     Hint: `graph.invoke(Command(resume=decision), {"configurable": {"thread_id": thread_id}})`.
     """
-    raise NotImplementedError("Roadmap 4B: implement resume")
+    item = next((p for p in run.pending if p.thread_id == thread_id), None)
+    if item is None:
+        raise KeyError(f"No pending review with thread_id '{thread_id}'")
+    if decision.get("decision") not in {"approve", "edit", "reject"}:
+        raise ValueError("review decision must be approve, edit or reject")
+    config = {"configurable": {"thread_id": thread_id}}
+    state = graph.invoke(Command(resume=decision), config)
+    run.pending.remove(item)
+    run.finished[item.row] = state

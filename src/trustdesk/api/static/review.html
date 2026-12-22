@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrustDesk review</title>
+  <link rel="stylesheet" href="/static/review.css">
+  <script src="/static/review.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>TrustDesk review</h1>
+    <label>Reviewer <input id="reviewer" autocomplete="name" placeholder="your name"></label>
+  </header>
+
+  <p id="message" role="status" aria-live="polite"></p>
+
+  <section id="upload-section">
+    <h2>1. Upload a questionnaire</h2>
+    <form id="upload-form">
+      <input id="file" type="file" accept=".xlsx" required>
+      <button type="submit">Upload</button>
+    </form>
+    <p id="upload-info"></p>
+    <button id="run-button" type="button" hidden>Run all questions</button>
+  </section>
+
+  <section id="progress-section" hidden>
+    <h2>2. Questions <span id="counts" class="muted"></span></h2>
+    <p>
+      <a id="export-link" href="#" download>Download answers (.xlsx)</a>
+      <span class="muted">Only approved answers are written.</span>
+    </p>
+    <table>
+      <thead><tr><th>Row</th><th>Question</th><th>Status</th></tr></thead>
+      <tbody id="question-rows"></tbody>
+    </table>
+  </section>
+
+  <section id="detail-section" hidden>
+    <h2>3. Review</h2>
+    <p class="muted">Row <span id="d-row"></span> · status <span id="d-status"></span></p>
+    <h3>Question</h3>
+    <p id="d-question"></p>
+    <p id="d-guard" class="warning" hidden></p>
+
+    <h3>Draft <span id="d-choice" class="badge"></span></h3>
+    <p id="d-answer"></p>
+    <p id="d-final-wrap" hidden><strong>Final answer:</strong> <span id="d-final"></span></p>
+
+    <h3>Citations</h3>
+    <ul id="d-citations"></ul>
+
+    <h3>Verifier</h3>
+    <table class="scores"><tbody id="d-scores"></tbody></table>
+
+    <h3>Retrieved sources</h3>
+    <ul id="d-sources"></ul>
+
+    <div id="review-controls" hidden>
+      <h3>Your decision</h3>
+      <textarea id="edit-text" rows="5" placeholder="Your answer (used only with Edit)"></textarea>
+      <div class="buttons">
+        <button type="button" data-decision="approve">Approve</button>
+        <button type="button" data-decision="edit">Save edit</button>
+        <button type="button" data-decision="reject" class="danger">Reject</button>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

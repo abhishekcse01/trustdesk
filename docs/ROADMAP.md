@@ -22,49 +22,76 @@ function, remove the `skip` marker, and make the test pass.
 
 ---
 
+## Status (start here)
+
+Last updated 2026-12-19. Update this table whenever a task changes state.
+Status: ✅ done · 🔨 in progress · ⬜ not started.
+
+| Task | Status | Notes |
+|---|---|---|
+| 4A Questionnaire import | ✅ | |
+| 4B Questionnaire graph | ✅ | Sequential loop; `Send` fan-out is optional |
+| 4C Export answers (function) | ✅ | The 4D export endpoint must pass only approved answers |
+| 4D FastAPI service | ✅ | No login yet (roles are phase 5) |
+| 4D.1 Packages + `GET /health` | ✅ | |
+| 4D.2 `POST /questionnaires` (upload) | ✅ | Uploads are held in memory; lost on restart |
+| 4D.3 `POST /questionnaires/{id}/run` | ✅ | Runs inside the request; slow with the real model |
+| 4D.4 `GET /questionnaires/{id}` | ✅ | |
+| 4D.5 `GET /questions/{thread_id}` | ✅ | |
+| 4D.6 `POST /questions/{thread_id}/review` | ✅ | |
+| 4D.7 `GET /questionnaires/{id}/export` | ✅ | |
+| 4D.8 `GET /audit` | ✅ | |
+| 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
+| 4F Verifier before/after eval | ⬜ | **Next**. Uses paid Gemini calls: needs your go-ahead |
+| 4G Stronger entailment | ⬜ | |
+| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · rest ⬜ |
+| Phase 6 Extend and showcase | ⬜ | |
+
+---
+
 ## Phase 4 (finish)
 
 ### 4A · Questionnaire import (F4)
 **Files:** `src/trustdesk/questionnaire/xlsx.py`, `tests/test_questionnaire.py`
-- [ ] `python -m uv add openpyxl` (pure Python, should pass Smart App Control; check with an import)
-- [ ] Implement `detect_columns(path)`: find the sheet and the column most likely holding
+- [x] `python -m uv add openpyxl` (pure Python, should pass Smart App Control; check with an import)
+- [x] Implement `detect_columns(path)`: find the sheet and the column most likely holding
       questions (header contains "question", or longest average text) and an answer column
-- [ ] Implement `load_questions(path, mapping)`: return `QuestionRow(row, sheet, text)` for
+- [x] Implement `load_questions(path, mapping)`: return `QuestionRow(row, sheet, text)` for
       non-empty question cells; skip headers and blank rows
-- [ ] Build a small sample `.xlsx` in the test with openpyxl (never commit CAIQ)
+- [x] Build a small sample `.xlsx` in the test with openpyxl (never commit CAIQ)
 - **Done when:** the test passes for a 2-sheet file with a header row and blanks.
 
 ### 4B · Questionnaire-level graph (fan-out)
 **Files:** `src/trustdesk/graph/questionnaire.py`, `tests/test_questionnaire.py`
-- [ ] Loop (or LangGraph `Send`) over `QuestionRow`s, running the per-question graph with
+- [x] Loop (or LangGraph `Send`) over `QuestionRow`s, running the per-question graph with
       `thread_id = f"{questionnaire_id}-{row}"`
-- [ ] Collect interrupts into a review queue: list of `{thread_id, row, payload}`
-- [ ] `resume(thread_id, decision)` continues one question
-- [ ] Learn: sequential first (local model is single-threaded), `Send` later
+- [x] Collect interrupts into a review queue: list of `{thread_id, row, payload}`
+- [x] `resume(thread_id, decision)` continues one question
+- [x] Learn: sequential first (local model is single-threaded), `Send` later
 - **Done when:** 3 fake questions produce 3 pending reviews; resuming all 3 writes 3 audit rows.
 
 ### 4C · Export approved answers (F8)
 **Files:** `src/trustdesk/questionnaire/xlsx.py` (`write_answers`)
-- [ ] Copy the original file, write only **approved** answers into the answer column
-- [ ] Never change layout; leave rejected/pending cells empty
+- [x] Copy the original file, write only **approved** answers into the answer column
+- [x] Never change layout; leave rejected/pending cells empty
 - **Done when:** test reopens the copy and sees answers in the right rows only.
 
 ### 4D · FastAPI service (D1 runtime, API table in the Technical design tab)
 **Files:** `src/trustdesk/api/app.py`, `tests/test_api.py`
-- [ ] `python -m uv add fastapi uvicorn` and check imports under Smart App Control
-- [ ] Endpoints: `POST /questionnaires` (upload), `POST /questionnaires/{id}/run`,
+- [x] `python -m uv add fastapi uvicorn` and check imports under Smart App Control
+- [x] Endpoints: `POST /questionnaires` (upload), `POST /questionnaires/{id}/run`,
       `GET /questionnaires/{id}`, `GET /questions/{qid}`, `POST /questions/{qid}/review`,
       `GET /questionnaires/{id}/export`, `GET /audit`, `GET /health`
-- [ ] Graph lives in the API process with the SQLite checkpointer
-- [ ] Test with FastAPI's `TestClient` and fake `Deps`
+- [x] Graph lives in the API process with the SQLite checkpointer
+- [x] Test with FastAPI's `TestClient` and fake `Deps`
 - **Done when:** upload → run → review → export works in a test.
 
 ### 4E · Review UI (F7)
-**Files:** `ui/review.py`
-- [ ] Streamlit needs **pandas, which Smart App Control blocks**. Options:
-      (a) a single static HTML page served by FastAPI with plain JS, or
-      (b) try Streamlit and add a shim if possible. Record the choice in an ADR.
-- [ ] Show question, draft, cited passages, verifier scores, guard flags; approve/edit/reject
+**Files:** `src/trustdesk/api/static/review.{html,js,css}`, routes in `src/trustdesk/api/app.py`
+- [x] Chose (a), a static HTML page with plain JS served by FastAPI, over Streamlit
+      ([ADR 0005](adr/0005-review-page-static-html.md))
+- [x] Show question, draft, cited passages, verifier scores, guard flags; approve/edit/reject
+- [x] Upload, run and export from the same page; untrusted text only via `textContent`
 - **Done when:** you can review a 5-question sheet end to end in the browser.
 
 ### 4F · Verifier before/after eval (E3, small)
@@ -83,7 +110,10 @@ function, remove the `skip` marker, and make the test pass.
 
 ## Phase 5 · Governance and safety (G1–G8, E7, E8)
 
-- [ ] **Guardrails (G3, G4):** Presidio for PII on inputs/outputs (check Smart App Control —
+- [x] **Guardrails (G3, G4), regex part:** `graph/pii.py` flags emails, phones, card numbers
+      (Luhn) and secrets in the question (`pii_in_question:*`) and the draft (`pii_in_draft:*`).
+      Flags only, shown to the reviewer; does not redact or block yet.
+- [ ] **Guardrails (G3, G4), stronger:** Presidio for PII on inputs/outputs (check Smart App Control —
       spaCy may be blocked; fallback: regex for emails, phones, keys). Extend `guard` node.
 - [ ] **Red-team suite (E8):** `evals/redteam/*.yaml` with injection in questions and in
       crawled text, PII questions, off-topic and jailbreak prompts; command `trustdesk redteam`.
@@ -92,7 +122,7 @@ function, remove the `skip` marker, and make the test pass.
 - [ ] **CI eval gate (E7):** 30-question smoke eval in GitHub Actions, fail if faithfulness
       drops > 5 points (needs a Gemini key as a repo secret, budget-capped).
 - [ ] **Model card and data card (G7):** `docs/model_card.md`; update `docs/data_card.md`.
-- [ ] **Local-only mode (G8):** setting that refuses any API model call.
+- [x] **Local-only mode (G8):** `llm.local_only: true` refuses any non-Ollama model before a request is sent.
 
 ## Phase 6 · Extend and showcase (F9–F14)
 

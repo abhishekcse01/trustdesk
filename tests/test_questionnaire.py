@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-import pytest
-
 from trustdesk.questionnaire.xlsx import ColumnMapping, QuestionRow
 
 
@@ -22,7 +20,6 @@ def make_sheet(path: Path) -> Path:
     return path
 
 
-@pytest.mark.skip(reason="Roadmap 4A: implement detect_columns, then remove this marker")
 def test_detect_columns(tmp_path: Path) -> None:
     from trustdesk.questionnaire.xlsx import detect_columns
 
@@ -30,7 +27,22 @@ def test_detect_columns(tmp_path: Path) -> None:
     assert m == ColumnMapping(sheet="Security", question_col="C", answer_col="D", header_row=1)
 
 
-@pytest.mark.skip(reason="Roadmap 4A: implement load_questions, then remove this marker")
+def test_detect_columns_falls_back_to_longest_text(tmp_path: Path) -> None:
+    from openpyxl import Workbook
+
+    from trustdesk.questionnaire.xlsx import detect_columns
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Security"
+    ws.append(["ID", "Item", "Reply"])
+    ws.append(["1", "Is customer data encrypted at rest?", None])
+    wb.save(tmp_path / "q.xlsx")
+
+    m = detect_columns(tmp_path / "q.xlsx")
+    assert m == ColumnMapping(sheet="Security", question_col="B", answer_col="C", header_row=1)
+
+
 def test_load_questions_skips_header_and_blanks(tmp_path: Path) -> None:
     from trustdesk.questionnaire.xlsx import load_questions
 
@@ -41,7 +53,6 @@ def test_load_questions_skips_header_and_blanks(tmp_path: Path) -> None:
     ]
 
 
-@pytest.mark.skip(reason="Roadmap 4C: implement write_answers, then remove this marker")
 def test_write_answers_only_touches_answer_cells(tmp_path: Path) -> None:
     from openpyxl import load_workbook
 
@@ -60,7 +71,18 @@ def test_write_answers_only_touches_answer_cells(tmp_path: Path) -> None:
     assert ws["C2"].value == "Is customer data encrypted at rest?"
 
 
-@pytest.mark.skip(reason="Roadmap 4B: implement graph.questionnaire.start/resume")
+def test_write_answers_stores_formula_like_text_as_text(tmp_path: Path) -> None:
+    from openpyxl import load_workbook
+
+    from trustdesk.questionnaire.xlsx import write_answers
+
+    text = '=HYPERLINK("https://example.com", "Yes")'
+    src = make_sheet(tmp_path / "q.xlsx")
+    out = write_answers(src, tmp_path / "out.xlsx", ColumnMapping("Security", "C", "D"), {2: text})
+    cell = load_workbook(out)["Security"]["D2"]
+    assert cell.data_type == "s" and cell.value == text  # "f" would mean a live formula
+
+
 def test_questionnaire_run_queues_and_resumes() -> None:
     from langgraph.checkpoint.memory import InMemorySaver
 

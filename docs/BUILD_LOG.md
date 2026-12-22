@@ -3,6 +3,27 @@
 A running record of what was built, measured and decided. Newest first.
 Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayhfQ67JAge) (private).
 
+## 2026-12-19 · Phase 4: questionnaire import, batch review, API started
+
+- 4A, 4B, 4C: XLSX import and export, one graph thread per question, resume by `thread_id`.
+- A mistyped review decision left its thread unable to resume; `resume` now validates it first.
+- 4D started: added fastapi and python-multipart (both import under Smart App Control); `/health`.
+- 4D finished: upload, run, progress, question, review, export and audit endpoints.
+- Fixed formula injection in the export: answers are stored as text, never as formulas.
+- 49 tests pass; ruff and strict mypy clean.
+- Smart App Control turned off: grpc, uuid_utils and ormsgpack now load for real; shims kept
+  (ADR 0002 update).
+- 4E: review page (static HTML + plain JS served by FastAPI, ADR 0005). Untrusted text is only
+  inserted with `textContent`, only http(s) links, strict Content-Security-Policy.
+  `scripts/review_demo.py` runs it with fake dependencies. Checked in a browser: upload, run,
+  edit, reject, abstain, guard flag, approve, export, second review refused (409).
+- Phase 5 G8: `llm.local_only` setting (default false) refuses every non-Ollama model.
+- Phase 5 G3/G4 (regex part): `graph/pii.py` adds `pii_in_question:*` / `pii_in_draft:*` guard
+  flags for emails, phones, card numbers and secrets. First phone pattern matched CVE ids, IPs and
+  ISBNs on 12 of 150 policy pages; tightened to phone shapes, now 0. Emails still match on 13
+  pages (public contact addresses), so a draft quoting one gets flagged.
+- 66 tests pass; ruff and strict mypy clean.
+
 ## Backlog from community feedback
 
 - **Unbiased retrieval benchmark** (LinkedIn comment on post 2, 11 Nov 2026). The grid tie (~98%

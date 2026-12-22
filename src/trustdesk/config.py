@@ -37,6 +37,9 @@ class LlmCfg(BaseModel):
     temperature: float = 0.1
     num_ctx: int = 8192
     timeout_s: float = 600
+    # G8: when true, any model that is not a local Ollama model is refused before a request is
+    # sent, so no question or policy text can leave the machine.
+    local_only: bool = False
 
 
 class EvalCfg(BaseModel):
