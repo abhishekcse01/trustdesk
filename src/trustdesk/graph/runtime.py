@@ -41,6 +41,15 @@ def real_deps(cfg: Settings) -> Deps:
     def save(entry: dict[str, Any]) -> str:
         return audit.record(path(cfg.graph.audit_db), entry)
 
+    support = None
+    if cfg.graph.support_model:
+        from trustdesk.graph.nli import load_model, nli_support
+
+        nli = load_model(cfg.graph.support_model)
+
+        def support(answer_text: str, cited: Sequence[str]) -> float:
+            return nli_support(answer_text, cited, nli)
+
     return Deps(
         retrieve=retrieve,
         draft=draft,
@@ -49,6 +58,7 @@ def real_deps(cfg: Settings) -> Deps:
         cfg=cfg.graph,
         model=cfg.llm.drafter,
         base_top_k=cfg.retrieval.top_k,
+        support=support,
     )
 
 

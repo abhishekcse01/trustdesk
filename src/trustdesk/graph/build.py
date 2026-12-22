@@ -14,7 +14,7 @@ after the interrupt, because LangGraph re-runs an interrupted node from its star
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,6 +46,8 @@ class Deps:
     cfg: GraphCfg
     model: str = ""
     base_top_k: int = 3
+    # Optional replacement for the support signal: (answer_text, cited passages) -> 0..1.
+    support: Callable[[str, Sequence[str]], float] | None = None
 
 
 def build_graph(deps: Deps, checkpointer: Any) -> Any:
@@ -81,12 +83,17 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
         checks = [CitationCheck(**c) for c in state.get("checks", [])]
         by_id = {h.chunk_id: h.text for h in hits}
         cited = [by_id[c.chunk_id] for c in (d.citations if d else []) if c.chunk_id in by_id]
+        answer_text = d.answer_text if d and not d.abstain else ""
+        if deps.support is not None:
+            support = deps.support(answer_text, cited) if answer_text.strip() and cited else 0.0
+        else:
+            support = score_support(answer_text, cited, deps.scorer)
         v = decide(
             abstained=bool(d and d.abstain),
             evidence=score_evidence(state["question"], [h.text for h in hits], deps.scorer),
             citations_ok=sum(c.in_context and c.quote_found for c in checks),
             citations_total=len(checks),
-            support=score_support(d.answer_text if d and not d.abstain else "", cited, deps.scorer),
+            support=support,
             attempts=state.get("attempts", 0),
             abstain_threshold=deps.cfg.abstain_threshold,
             support_threshold=deps.cfg.support_threshold,

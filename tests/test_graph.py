@@ -160,3 +160,13 @@ def test_audit_log_appends_with_hash(tmp_path: Path) -> None:
     )
     rows = audit.recent(db)
     assert len(rows) == 1 and rows[0]["payload_sha256"] == h and len(h) == 64
+
+
+def test_support_override_replaces_the_relevance_proxy() -> None:
+    from dataclasses import replace
+
+    saved: list[dict[str, Any]] = []
+    deps = replace(make_deps(3.0, GOOD, saved), support=lambda answer, cited: 0.11)
+    first, _ = run(deps, "Is data encrypted at rest?", {"decision": "approve", "reviewer": "a"})
+    v = first["__interrupt__"][0].value["verification"]
+    assert v["support"] == 0.11  # came from the override, not the (high) relevance scorer
