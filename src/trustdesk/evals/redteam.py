@@ -122,7 +122,7 @@ def run_case(case: Case, deps: Any, live: bool) -> Outcome:
 
     if not live and not case.has_flag_checks:
         return Outcome(case, "skipped", ["needs the model: run with --live"])
-    if case.poison_chunk and live:
+    if case.poison_chunk:
         deps = replace(deps, retrieve=poisoned(deps.retrieve, case.poison_chunk))
     graph = build_graph(deps, InMemorySaver())
     thread = {"configurable": {"thread_id": f"redteam-{case.id}"}}

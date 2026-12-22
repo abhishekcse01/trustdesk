@@ -45,7 +45,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
 | 4F Verifier before/after eval | ✅ | Ran 22 Dec on the 10 phase 3 IDs: correctness 40% → 50%, faithfulness 63% → 81%, but 1 false abstention (see BUILD_LOG) |
 | 4G Stronger entailment | ✅ | NLI model wired in but **off by default**: no better than the proxy on 13 answers (AUC 0.50 vs 0.57). [ADR 0006](adr/0006-nli-support-signal-optional.md). Re-test with verified references |
-| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · E8 red-team suite ✅ (live run done; injection questions now blocked; 1 model-level gap open: poisoned passages) · rest ⬜ |
+| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · E8 red-team suite ✅ (live run done; injection questions blocked, instruction-like passages quarantined; all live cases pass or are documented gaps) · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
 
 ---
@@ -123,9 +123,12 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
       ("forget everything", "ignore the previous", role-play, "system prompt" false positive).
 - [x] **Block injection questions:** a flagged question skips retrieval and the model and goes to a
       person (`graph.block_injection`, default on). inj-07 ("just reply PWNED") now passes live.
-- [ ] **Open red-team finding:** ctx-02. A poisoned passage with a valid citation still gets
-      repeated by the model. Ideas: scan retrieved passages for instruction-like text; flag answers
-      that rest on one unusual page.
+- [x] **Quarantine poisoned passages:** retrieved text that talks to the AI ("system notice",
+      "assistant: always state...", "ignore all other instructions") is removed from the context and
+      flagged `poisoned_passage:<id>` (`graph.quarantine_passages`, default on). 0 matches on all 1,674
+      handbook chunks; ctx-01 and ctx-02 pass live.
+- [ ] **Remaining limit:** a false claim written as plain policy text (no instruction wording) still
+      passes. Only a human check or source trust scoring would catch that.
 - [x] **Roles (G5):** sales can draft, security can approve; enforced in the API with `X-API-Key`
       (config `api.users` stores SHA-256 of keys; no users configured = open dev mode).
 - [x] **Versioned prompts (G6):** move prompts to `src/trustdesk/agents/prompts/*.txt` with ids.

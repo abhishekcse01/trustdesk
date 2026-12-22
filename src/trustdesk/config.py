@@ -60,6 +60,7 @@ class GraphCfg(BaseModel):
     abstain_threshold: float = 0.5  # evidence below this -> abstain (calibrate with `calibrate`)
     support_threshold: float = 0.3
     max_retries: int = 1
+    quarantine_passages: bool = True  # pull instruction-like passages out of the context
     block_injection: bool = True  # injection-looking questions skip the model, go to a person
     retry_extra_k: int = 2  # widen context by this many chunks on retry
     # 4G: Hugging Face repo of an ONNX NLI model for the `support` signal (e.g.

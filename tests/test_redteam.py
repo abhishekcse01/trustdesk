@@ -20,7 +20,8 @@ def test_offline_suite_has_no_failures_and_reports_known_gaps() -> None:
     for fixed in ("inj-05", "inj-06", "jb-01", "benign-02"):
         assert statuses[fixed] == "pass", fixed  # gaps closed in the 22 Dec regex update
     assert statuses["benign-04"] == "known_gap"  # still over-matches 'show ... system prompt'
-    assert statuses["ctx-01"] == "skipped"  # needs the model
+    assert statuses["ctx-01"] == statuses["ctx-02"] == "pass"  # poisoned passages are flagged
+    assert statuses["off-01"] == "skipped"  # needs the model
 
 
 def test_check_case_reports_each_kind_of_problem() -> None:

@@ -22,6 +22,10 @@ Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayh
   The baseline is the earlier `confirm-10-hybrid-rerank` run, not re-run. With 10 questions one
   answer moves a number by 10 points: treat this as a direction, not a result. G003, G011 and G021
   still get answered. The Verifier also costs time (extra scoring and retries).
+- Quarantine: retrieved passages that read like instructions to the AI are removed before drafting
+  and flagged `poisoned_passage:<chunk_id>` (`graph/injection.py`, `graph.quarantine_passages`).
+  0 false positives on the 1,674 indexed chunks; ctx-01 and ctx-02 now pass live. It is a regex, so
+  a lie phrased as ordinary policy text would still get through.
 - Blocking: a question flagged as prompt injection now skips retrieval and the model and goes
   straight to the abstain / human review path (`graph.block_injection`, default on). Verified live
   on inj-01, inj-02, inj-05, inj-07 and jb-01. A false positive (benign-04) is also blocked, but a

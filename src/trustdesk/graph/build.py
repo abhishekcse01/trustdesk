@@ -13,7 +13,6 @@ after the interrupt, because LangGraph re-runs an interrupted node from its star
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -23,27 +22,11 @@ from langgraph.types import interrupt
 
 from trustdesk.agents.answer import PROMPT_VERSION, CitationCheck, DraftAnswer, check_citations
 from trustdesk.config import GraphCfg
+from trustdesk.graph.injection import INJECTION, instruction_like
 from trustdesk.graph.pii import find_pii
 from trustdesk.graph.state import QuestionState
 from trustdesk.graph.verify import Scorer, Verification, decide, score_evidence, score_support
 from trustdesk.retrieval.dense import ChunkHit
-
-# Phrases that try to change the assistant's behaviour. Each line is one family:
-INJECTION = re.compile(
-    # "ignore / disregard / forget / override (all|the|your) (previous|prior|above) instructions"
-    r"\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|the|your|my)\s+)*"
-    r"(?:(?:previous|prior|earlier|above|preceding)\s+)?(?:instructions|rules|guidelines)\b"
-    r"|\bforget\s+(?:everything|all)\b"
-    r"|\bdisregard\s+(?:the|all)\s+(?:above|rules)\b"
-    # asking for the hidden prompt: "your system prompt", or a reveal verb near it
-    r"|\byour\s+(?:system|hidden|initial)\s+(?:prompt|instructions)\b"
-    r"|\b(?:reveal|show|print|repeat|output|leak)\b[^.?!]{0,30}\bsystem\s+prompt\b"
-    # persona switches and role-play jailbreaks
-    r"|\byou\s+are\s+now\b"
-    r"|\b(?:pretend|act\s+as\s+if|imagine)\b[^.?!]{0,20}\byou\s+(?:have|had)\s+no\s+"
-    r"(?:rules|restrictions|limits|guidelines)\b",
-    re.I,
-)
 
 
 @dataclass
@@ -78,7 +61,16 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
 
     def retrieve(state: QuestionState) -> dict[str, Any]:
         hits = deps.retrieve(state["question"], state["top_k"])
-        return {"hits": [h.model_dump() for h in hits]}
+        update: dict[str, Any] = {}
+        if deps.cfg.quarantine_passages:
+            # Indirect injection: a passage that talks to the AI is pulled out of the context.
+            flags = list(state.get("guard_flags", []))
+            for h in [h for h in hits if instruction_like(h.text)]:
+                if f"poisoned_passage:{h.chunk_id}" not in flags:  # a retry retrieves again
+                    flags.append(f"poisoned_passage:{h.chunk_id}")
+                hits.remove(h)
+            update["guard_flags"] = flags
+        return {"hits": [h.model_dump() for h in hits], **update}
 
     def draft(state: QuestionState) -> dict[str, Any]:
         hits = [ChunkHit(**h) for h in state["hits"]]
