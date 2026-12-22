@@ -135,11 +135,19 @@ def inline_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+class LocalOnlyError(RuntimeError):
+    """An API model was requested while `llm.local_only` is on (G8)."""
+
+
 def complete_json(
     model: str, system: str, user: str, schema: dict[str, Any], cfg: LlmCfg, name: str = "llm"
 ) -> LlmResult:
     from trustdesk.telemetry import INPUT, MODEL, OUTPUT, TOK_COMPLETION, TOK_PROMPT, span
 
+    if cfg.local_only and not model.startswith("ollama/"):
+        raise LocalOnlyError(
+            f"local-only mode is on (llm.local_only in config/settings.yaml): refusing {model!r}"
+        )
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     schema = inline_schema(schema)
     with span(name, "LLM", **{MODEL: model, INPUT: user[:4000]}) as s:

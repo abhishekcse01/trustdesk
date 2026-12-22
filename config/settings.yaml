@@ -29,6 +29,7 @@ llm:
   temperature: 0.1
   num_ctx: 8192
   timeout_s: 600
+  local_only: false      # G8: true refuses every non-Ollama model (no text leaves the laptop)
 
 eval:
   # Leave empty to choose from the key in .env. Gemini free tier: Flash-Lite for all three

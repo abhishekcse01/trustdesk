@@ -1,5 +1,6 @@
-"""Tests for roadmap task 4D."""
+"""Tests for roadmap tasks 4D (API) and 4E (review page)."""
 
+import re
 from pathlib import Path
 
 
@@ -203,3 +204,57 @@ def test_audit_lists_reviews_newest_first(tmp_path: Path) -> None:
     assert rows[0]["status"] == "rejected" and len(rows[0]["payload_sha256"]) == 64
     assert len(client.get("/audit?limit=1").json()) == 1
     assert client.get("/audit?limit=0").status_code == 422
+
+
+def test_review_page_and_its_files_are_served_with_safety_headers(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from trustdesk.api.app import create_app
+
+    client = TestClient(create_app(upload_dir=tmp_path))
+    for url in ("/", "/review"):
+        r = client.get(url)
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+        assert "script-src 'self'" in r.headers["content-security-policy"]
+        assert r.headers["x-content-type-options"] == "nosniff"
+        assert '<script src="/static/review.js"' in r.text
+    js = client.get("/static/review.js")
+    assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
+    assert client.get("/static/review.css").status_code == 200
+    # Only the named files can be fetched; anything else, including a path, is 404.
+    for bad in ("/static/review.html", "/static/app.py", "/static/..%2Fapp.py"):
+        assert client.get(bad).status_code == 404
+
+
+def test_review_page_never_inserts_text_as_html() -> None:
+    """The page shows model and spreadsheet text, so it must only use textContent."""
+    from trustdesk.api.app import STATIC
+
+    js = (STATIC / "review.js").read_text(encoding="utf-8")
+    for risky in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
+        assert risky not in js, f"review.js uses {risky}"
+    assert 'protocol !== "http:" && parsed.protocol !== "https:"' in js  # links: http(s) only
+    html = (STATIC / "review.html").read_text(encoding="utf-8")
+    assert "<script>" not in html  # no inline script block
+    assert not re.search(r"\son[a-z]+\s*=", html)  # no inline handlers such as onclick=
+
+
+def test_reviewed_question_still_lists_its_sources(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from tests.test_graph import GOOD, make_deps
+    from tests.test_questionnaire import make_sheet
+    from trustdesk.api.app import create_app
+
+    client = TestClient(create_app(make_deps(3.0, GOOD, []), upload_dir=tmp_path / "uploads"))
+    sheet = make_sheet(tmp_path / "q.xlsx")
+    qid = client.post("/questionnaires", files={"file": ("q.xlsx", sheet.read_bytes())}).json()[
+        "id"
+    ]
+    client.post(f"/questionnaires/{qid}/run")
+    decision = {"decision": "approve", "reviewer": "me"}
+    body = client.post(f"/questions/{qid}-2/review", json=decision).json()
+    assert body["status"] == "approved"
+    assert body["sources"] == [
+        {"chunk_id": "c1", "url": "https://example.com/enc", "section": "Enc > Rest"}
+    ]

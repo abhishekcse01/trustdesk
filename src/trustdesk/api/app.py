@@ -12,6 +12,8 @@ All endpoints below are implemented. See the status table in docs/ROADMAP.md.
 | POST   | /questions/{thread_id}/review      | approve / edit / reject → resume graph     |
 | GET    | /questionnaires/{id}/export        | XLSX with approved answers only            |
 | GET    | /audit                             | recent audit rows                          |
+| GET    | / (and /review)                    | the review page (task 4E, ADR 0005)        |
+| GET    | /static/review.js, /static/review.css | the page's script and styles            |
 
 Design rules: the graph and its SQLite checkpointer live in this process; build dependencies
 with `graph.runtime.real_deps(cfg)` and let tests pass fake `Deps`; reviewer role checks (G5)
@@ -39,6 +41,25 @@ from trustdesk.questionnaire.xlsx import (
     write_answers,
 )
 from trustdesk.store import audit
+
+STATIC = Path(__file__).parent / "static"
+# The review page's files, by name. Only these can be served: no path from the URL ever
+# reaches the file system.
+STATIC_FILES = {
+    "review.js": "text/javascript; charset=utf-8",
+    "review.css": "text/css; charset=utf-8",
+}
+# Browser rules for the page: load scripts, styles and data only from this server, run no
+# inline script, and never let another site put the page in a frame.
+PAGE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+        "frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
 
 
 class ReviewDecision(BaseModel):
@@ -161,8 +182,13 @@ def create_app(
             for row, state in list(run.finished.items()):
                 if f"{run.questionnaire_id}-{row}" == thread_id:
                     keys = ("question", "draft", "checks", "verification", "guard_flags")
+                    sources = [
+                        {"chunk_id": h["chunk_id"], "url": h["url"], "section": h["heading_path"]}
+                        for h in state.get("hits", [])
+                    ]
                     return {
                         **{key: state.get(key) for key in keys},
+                        "sources": sources,
                         "thread_id": thread_id,
                         "status": state["status"],
                         "final_answer": state["final_answer"],
@@ -206,5 +232,18 @@ def create_app(
     @app.get("/audit")
     def audit_log(limit: Annotated[int, Query(ge=1, le=200)] = 20) -> list[dict[str, Any]]:
         return audit.recent(audit_path, limit)  # newest first
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/review", include_in_schema=False)
+    def review_page() -> Response:
+        html = (STATIC / "review.html").read_bytes()
+        return Response(html, media_type="text/html; charset=utf-8", headers=PAGE_HEADERS)
+
+    @app.get("/static/{name}", include_in_schema=False)
+    def static_file(name: str) -> Response:
+        if name not in STATIC_FILES:
+            raise HTTPException(status_code=404, detail="Not found")
+        content = (STATIC / name).read_bytes()
+        return Response(content, media_type=STATIC_FILES[name], headers=PAGE_HEADERS)
 
     return app

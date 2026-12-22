@@ -41,10 +41,10 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4D.6 `POST /questions/{thread_id}/review` | ✅ | |
 | 4D.7 `GET /questionnaires/{id}/export` | ✅ | |
 | 4D.8 `GET /audit` | ✅ | |
-| 4E Review UI | ⬜ | **Next** |
-| 4F Verifier before/after eval | ⬜ | Uses paid Gemini calls |
+| 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
+| 4F Verifier before/after eval | ⬜ | **Next**. Uses paid Gemini calls: needs your go-ahead |
 | 4G Stronger entailment | ⬜ | |
-| Phase 5 Governance and safety | ⬜ | |
+| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
 
 ---
@@ -87,11 +87,11 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 - **Done when:** upload → run → review → export works in a test.
 
 ### 4E · Review UI (F7)
-**Files:** `ui/review.py`
-- [ ] Streamlit needs **pandas, which Smart App Control blocks**. Options:
-      (a) a single static HTML page served by FastAPI with plain JS, or
-      (b) try Streamlit and add a shim if possible. Record the choice in an ADR.
-- [ ] Show question, draft, cited passages, verifier scores, guard flags; approve/edit/reject
+**Files:** `src/trustdesk/api/static/review.{html,js,css}`, routes in `src/trustdesk/api/app.py`
+- [x] Chose (a), a static HTML page with plain JS served by FastAPI, over Streamlit
+      ([ADR 0005](adr/0005-review-page-static-html.md))
+- [x] Show question, draft, cited passages, verifier scores, guard flags; approve/edit/reject
+- [x] Upload, run and export from the same page; untrusted text only via `textContent`
 - **Done when:** you can review a 5-question sheet end to end in the browser.
 
 ### 4F · Verifier before/after eval (E3, small)
@@ -110,7 +110,10 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 
 ## Phase 5 · Governance and safety (G1–G8, E7, E8)
 
-- [ ] **Guardrails (G3, G4):** Presidio for PII on inputs/outputs (check Smart App Control —
+- [x] **Guardrails (G3, G4), regex part:** `graph/pii.py` flags emails, phones, card numbers
+      (Luhn) and secrets in the question (`pii_in_question:*`) and the draft (`pii_in_draft:*`).
+      Flags only, shown to the reviewer; does not redact or block yet.
+- [ ] **Guardrails (G3, G4), stronger:** Presidio for PII on inputs/outputs (check Smart App Control —
       spaCy may be blocked; fallback: regex for emails, phones, keys). Extend `guard` node.
 - [ ] **Red-team suite (E8):** `evals/redteam/*.yaml` with injection in questions and in
       crawled text, PII questions, off-topic and jailbreak prompts; command `trustdesk redteam`.
@@ -119,7 +122,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 - [ ] **CI eval gate (E7):** 30-question smoke eval in GitHub Actions, fail if faithfulness
       drops > 5 points (needs a Gemini key as a repo secret, budget-capped).
 - [ ] **Model card and data card (G7):** `docs/model_card.md`; update `docs/data_card.md`.
-- [ ] **Local-only mode (G8):** setting that refuses any API model call.
+- [x] **Local-only mode (G8):** `llm.local_only: true` refuses any non-Ollama model before a request is sent.
 
 ## Phase 6 · Extend and showcase (F9–F14)
 

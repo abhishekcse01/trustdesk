@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "allow": [
+      "Bash(python -m uv run python -m pytest:*)",
+      "Bash(python -m uv run ruff check:*)",
+      "Bash(python -m uv run ruff format --check:*)",
+      "Bash(python -m uv run python -m mypy:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ]
+  }
+}

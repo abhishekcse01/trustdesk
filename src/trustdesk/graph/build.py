@@ -23,6 +23,7 @@ from langgraph.types import interrupt
 
 from trustdesk.agents.answer import PROMPT_VERSION, CitationCheck, DraftAnswer, check_citations
 from trustdesk.config import GraphCfg
+from trustdesk.graph.pii import find_pii
 from trustdesk.graph.state import QuestionState
 from trustdesk.graph.verify import Scorer, decide, score_evidence, score_support
 from trustdesk.retrieval.dense import ChunkHit
@@ -50,6 +51,7 @@ class Deps:
 def build_graph(deps: Deps, checkpointer: Any) -> Any:
     def guard(state: QuestionState) -> dict[str, Any]:
         flags = ["possible_prompt_injection"] if INJECTION.search(state["question"]) else []
+        flags += [f"pii_in_question:{kind}" for kind in find_pii(state["question"])]  # G3
         return {"guard_flags": flags, "attempts": 0, "top_k": deps.base_top_k, "status": "drafting"}
 
     def retrieve(state: QuestionState) -> dict[str, Any]:
@@ -60,10 +62,16 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
         hits = [ChunkHit(**h) for h in state["hits"]]
         result, error = deps.draft(state["question"], hits)
         checks = check_citations(result, hits) if result else []
+        flags = list(state.get("guard_flags", []))
+        text = f"{result.answer_text} {result.abstain_reason or ''}" if result else ""
+        for kind in find_pii(text):  # G4: personal data or secrets in the model's answer
+            if f"pii_in_draft:{kind}" not in flags:  # a retry drafts again: no duplicates
+                flags.append(f"pii_in_draft:{kind}")
         return {
             "draft": result.model_dump() if result else None,
             "draft_error": error,
             "checks": [c.model_dump() for c in checks],
+            "guard_flags": flags,
         }
 
     def verify(state: QuestionState) -> dict[str, Any]:

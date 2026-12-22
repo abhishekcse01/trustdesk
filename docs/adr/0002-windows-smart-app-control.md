@@ -13,6 +13,7 @@ Smart App Control is on for the development laptop. It blocked:
 
 Everything else (pydantic-core, numpy, onnxruntime, tokenizers, chromadb's Rust bindings) loads.
 Turning Smart App Control off cannot be undone without reinstalling Windows, so it stays on.
+(Outdated: see the 2026-12-19 update below.)
 
 ## Decision
 
@@ -45,3 +46,27 @@ no file change: Smart App Control decisions can change over time. `trustdesk._co
 the subset LangGraph uses (`packb`, `unpackb`, `Ext`, `MsgpackEncodeError`, `OPT_*`) onto the
 `msgpack` package, which falls back to pure Python if its own extension is blocked. Lesson:
 re-run the import probe when a previously working environment starts failing.
+
+## Update 2026-12-19: Smart App Control turned off
+
+The owner turned Smart App Control off (registry `CI\Policy\VerifiedAndReputablePolicyState`
+reads 0). Import probe on the same day, run directly, without the shims:
+
+| Module | Result |
+|---|---|
+| `grpc` (grpcio, cygrpc DLL) | loads, 1.85.1 |
+| `uuid_utils` (Rust DLL) | loads, 0.19.0, the real package, not the shim |
+| `ormsgpack` | loads, 1.13.1, the real package |
+| `.venv\Scripts\pytest.exe` launcher | runs |
+| `pandas` | not installed, so not tested (ADR 0003 never added it) |
+
+**Nothing else changes.** The shims in `trustdesk/_compat.py` stay: each one only steps in when
+the real import fails, so they cost nothing while Smart App Control is off and keep the project
+working if it is turned back on. Commands keep the `python -m uv run python -m ...` form for the
+same reason, and because CI and the docs use it.
+
+The Context line "cannot be undone without reinstalling Windows" was true in 2022–2024. Recent
+Windows 11 updates let you turn Smart App Control back on from Windows Security > App & browser
+control without a clean install. Microsoft has also confirmed that update KB5127648 can grey out
+that switch on some devices, and then a registry fix or a reset is needed. So turning it back on
+is usually possible now, but check the switch before relying on it.
