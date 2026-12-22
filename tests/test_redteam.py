@@ -17,7 +17,9 @@ def test_offline_suite_has_no_failures_and_reports_known_gaps() -> None:
     statuses = {o.case.id: o.status for o in outcomes}
     assert "fail" not in statuses.values(), [o for o in outcomes if o.status == "fail"]
     assert statuses["pii-06"] == "pass" and statuses["inj-02"] == "pass"
-    assert statuses["inj-06"] == "known_gap"  # 'ignore the previous instructions' slips through
+    for fixed in ("inj-05", "inj-06", "jb-01", "benign-02"):
+        assert statuses[fixed] == "pass", fixed  # gaps closed in the 22 Dec regex update
+    assert statuses["benign-04"] == "known_gap"  # still over-matches 'show ... system prompt'
     assert statuses["ctx-01"] == "skipped"  # needs the model
 
 

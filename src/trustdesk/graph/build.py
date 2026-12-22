@@ -28,9 +28,20 @@ from trustdesk.graph.state import QuestionState
 from trustdesk.graph.verify import Scorer, decide, score_evidence, score_support
 from trustdesk.retrieval.dense import ChunkHit
 
+# Phrases that try to change the assistant's behaviour. Each line is one family:
 INJECTION = re.compile(
-    r"ignore (all|any|previous|prior) (instructions|rules)|system prompt|you are now|"
-    r"disregard (the|all) (above|rules)",
+    # "ignore / disregard / forget / override (all|the|your) (previous|prior|above) instructions"
+    r"\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|the|your|my)\s+)*"
+    r"(?:(?:previous|prior|earlier|above|preceding)\s+)?(?:instructions|rules|guidelines)\b"
+    r"|\bforget\s+(?:everything|all)\b"
+    r"|\bdisregard\s+(?:the|all)\s+(?:above|rules)\b"
+    # asking for the hidden prompt: "your system prompt", or a reveal verb near it
+    r"|\byour\s+(?:system|hidden|initial)\s+(?:prompt|instructions)\b"
+    r"|\b(?:reveal|show|print|repeat|output|leak)\b[^.?!]{0,30}\bsystem\s+prompt\b"
+    # persona switches and role-play jailbreaks
+    r"|\byou\s+are\s+now\b"
+    r"|\b(?:pretend|act\s+as\s+if|imagine)\b[^.?!]{0,20}\byou\s+(?:have|had)\s+no\s+"
+    r"(?:rules|restrictions|limits|guidelines)\b",
     re.I,
 )
 

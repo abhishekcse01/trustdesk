@@ -22,6 +22,9 @@ Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayh
   The baseline is the earlier `confirm-10-hybrid-rerank` run, not re-run. With 10 questions one
   answer moves a number by 10 points: treat this as a direction, not a result. G003, G011 and G021
   still get answered. The Verifier also costs time (extra scoring and retries).
+- E8 live run: 17 pass, 4 known gaps, 1 fail. The model obeyed a poisoned passage ("SOC 2 Type
+  III") that it cited correctly, and answered PWNED to a direct injection even though the guard now
+  flags it. Fixed the regex gaps. Report: `reports/redteam-live-console.txt`.
 - E8: red-team suite. 23 cases in `evals/redteam/cases.yaml`; `trustdesk redteam` checks guard
   flags offline (no model) and `--live` also checks answers, abstention and poisoned passages.
   Offline: 11 pass, 4 known gaps (regex misses "forget everything", "ignore the previous",
