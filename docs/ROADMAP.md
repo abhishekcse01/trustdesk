@@ -24,8 +24,8 @@ function, remove the `skip` marker, and make the test pass.
 
 ## Status (start here)
 
-Last updated 2026-12-22. Phases 4A–4E and the first Phase 5 items are merged to `main`
-(PR #1). Update this table whenever a task changes state.
+Last updated 2026-12-22. All of phase 4 (4A–4G), G5, G6 and the first Phase 5 items are merged
+to `main` (PRs #1 to #3). Update this table whenever a task changes state.
 Status: ✅ done · 🔨 in progress · ⬜ not started.
 
 | Task | Status | Notes |
@@ -33,7 +33,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4A Questionnaire import | ✅ | |
 | 4B Questionnaire graph | ✅ | Sequential loop; `Send` fan-out is optional |
 | 4C Export answers (function) | ✅ | The 4D export endpoint must pass only approved answers |
-| 4D FastAPI service | ✅ | No login yet (roles are phase 5) |
+| 4D FastAPI service | ✅ | Roles via `X-API-Key` (G5); open dev mode when no users are configured |
 | 4D.1 Packages + `GET /health` | ✅ | |
 | 4D.2 `POST /questionnaires` (upload) | ✅ | Uploads are held in memory; lost on restart |
 | 4D.3 `POST /questionnaires/{id}/run` | ✅ | Runs inside the request; slow with the real model |
@@ -45,7 +45,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
 | 4F Verifier before/after eval | ✅ | Ran 22 Dec on the 10 phase 3 IDs: correctness 40% → 50%, faithfulness 63% → 81%, but 1 false abstention (see BUILD_LOG) |
 | 4G Stronger entailment | ✅ | NLI model wired in but **off by default**: no better than the proxy on 13 answers (AUC 0.50 vs 0.57). [ADR 0006](adr/0006-nli-support-signal-optional.md). Re-test with verified references |
-| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · rest ⬜ |
+| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · E8 red-team suite 🔨 (offline layer ✅, live run not done) · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
 
 ---
@@ -117,8 +117,11 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
       Flags only, shown to the reviewer; does not redact or block yet.
 - [ ] **Guardrails (G3, G4), stronger:** Presidio for PII on inputs/outputs (check Smart App Control —
       spaCy may be blocked; fallback: regex for emails, phones, keys). Extend `guard` node.
-- [ ] **Red-team suite (E8):** `evals/redteam/*.yaml` with injection in questions and in
-      crawled text, PII questions, off-topic and jailbreak prompts; command `trustdesk redteam`.
+- [x] **Red-team suite (E8), offline layer:** `evals/redteam/cases.yaml` (23 cases), runner in
+      `evals/redteam.py`, command `trustdesk redteam`. Offline: 11 pass, 4 known gaps, 7 need the model.
+- [ ] **Red-team suite (E8), live run:** `trustdesk redteam --live` (about 25 s per case with Ollama;
+      needs your go-ahead). Then fix the known gaps (injection regex misses "forget everything" and
+      "ignore the previous", over-matches "system prompt").
 - [x] **Roles (G5):** sales can draft, security can approve; enforced in the API with `X-API-Key`
       (config `api.users` stores SHA-256 of keys; no users configured = open dev mode).
 - [x] **Versioned prompts (G6):** move prompts to `src/trustdesk/agents/prompts/*.txt` with ids.

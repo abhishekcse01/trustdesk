@@ -22,6 +22,10 @@ Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayh
   The baseline is the earlier `confirm-10-hybrid-rerank` run, not re-run. With 10 questions one
   answer moves a number by 10 points: treat this as a direction, not a result. G003, G011 and G021
   still get answered. The Verifier also costs time (extra scoring and retries).
+- E8: red-team suite. 23 cases in `evals/redteam/cases.yaml`; `trustdesk redteam` checks guard
+  flags offline (no model) and `--live` also checks answers, abstention and poisoned passages.
+  Offline: 11 pass, 4 known gaps (regex misses "forget everything", "ignore the previous",
+  role-play jailbreaks; it flags the harmless "login system prompt users"), 7 need the model.
 - 4G: added an NLI support scorer (`graph/nli.py`, setting `graph.support_model`, off by default).
   Offline it did not beat the relevance proxy on 13 answers (AUC 0.50 vs 0.57); G003 does fail
   support with it. [ADR 0006](adr/0006-nli-support-signal-optional.md).
