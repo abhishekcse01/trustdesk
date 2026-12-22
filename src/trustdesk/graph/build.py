@@ -13,7 +13,6 @@ after the interrupt, because LangGraph re-runs an interrupted node from its star
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -23,16 +22,11 @@ from langgraph.types import interrupt
 
 from trustdesk.agents.answer import PROMPT_VERSION, CitationCheck, DraftAnswer, check_citations
 from trustdesk.config import GraphCfg
+from trustdesk.graph.injection import INJECTION, instruction_like
 from trustdesk.graph.pii import find_pii
 from trustdesk.graph.state import QuestionState
-from trustdesk.graph.verify import Scorer, decide, score_evidence, score_support
+from trustdesk.graph.verify import Scorer, Verification, decide, score_evidence, score_support
 from trustdesk.retrieval.dense import ChunkHit
-
-INJECTION = re.compile(
-    r"ignore (all|any|previous|prior) (instructions|rules)|system prompt|you are now|"
-    r"disregard (the|all) (above|rules)",
-    re.I,
-)
 
 
 @dataclass
@@ -56,9 +50,27 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
         flags += [f"pii_in_question:{kind}" for kind in find_pii(state["question"])]  # G3
         return {"guard_flags": flags, "attempts": 0, "top_k": deps.base_top_k, "status": "drafting"}
 
+    def route_after_guard(state: QuestionState) -> str:
+        injected = "possible_prompt_injection" in state.get("guard_flags", [])
+        return "block" if injected and deps.cfg.block_injection else "retrieve"
+
+    def block(state: QuestionState) -> dict[str, Any]:
+        """The question never reaches the model; the abstain node hands it to a person."""
+        reason = "blocked: the question looks like a prompt injection and was not sent to the model"
+        return {"verification": Verification(0.0, 0.0, 0.0, 0.0, "abstain", reason).__dict__}
+
     def retrieve(state: QuestionState) -> dict[str, Any]:
         hits = deps.retrieve(state["question"], state["top_k"])
-        return {"hits": [h.model_dump() for h in hits]}
+        update: dict[str, Any] = {}
+        if deps.cfg.quarantine_passages:
+            # Indirect injection: a passage that talks to the AI is pulled out of the context.
+            flags = list(state.get("guard_flags", []))
+            for h in [h for h in hits if instruction_like(h.text)]:
+                if f"poisoned_passage:{h.chunk_id}" not in flags:  # a retry retrieves again
+                    flags.append(f"poisoned_passage:{h.chunk_id}")
+                hits.remove(h)
+            update["guard_flags"] = flags
+        return {"hits": [h.model_dump() for h in hits], **update}
 
     def draft(state: QuestionState) -> dict[str, Any]:
         hits = [ChunkHit(**h) for h in state["hits"]]
@@ -173,6 +185,7 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
     g = StateGraph(QuestionState)
     for name, fn in [
         ("guard", guard),
+        ("block", block),
         ("retrieve", retrieve),
         ("draft", draft),
         ("verify", verify),
@@ -182,7 +195,8 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
     ]:
         g.add_node(name, fn)
     g.add_edge(START, "guard")
-    g.add_edge("guard", "retrieve")
+    g.add_conditional_edges("guard", route_after_guard, {"block": "block", "retrieve": "retrieve"})
+    g.add_edge("block", "abstain")
     g.add_edge("retrieve", "draft")
     g.add_edge("draft", "verify")
     g.add_conditional_edges(

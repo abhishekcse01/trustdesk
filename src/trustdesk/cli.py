@@ -82,6 +82,30 @@ def eval_cmd(
     console.print(f"[green]Report: {report}[/]")
 
 
+@app.command("redteam")
+def redteam_cmd(
+    live: bool = typer.Option(False, help="Also run the cases that need the model (slow)"),
+    ids: str | None = typer.Option(None, help="Comma-separated case ids, e.g. inj-01,pii-02"),
+) -> None:
+    """Run the red-team cases (evals/redteam/*.yaml); exits 1 if a case fails."""
+    from collections import Counter
+
+    from trustdesk.evals.redteam import live_deps, load_cases, offline_deps, run_suite
+
+    wanted = _ids(ids)
+    cases = [c for c in load_cases() if not wanted or c.id in wanted]
+    deps = live_deps(config.settings()) if live else offline_deps()
+    outcomes = run_suite(cases, deps, live, log=console.print)
+    counts = Counter(o.status for o in outcomes)
+    console.print(dict(counts))
+    for o in outcomes:
+        if o.status in ("fail", "known_gap", "gap_closed"):
+            note = o.case.known_gap or ""
+            console.print(f"[yellow]{o.case.id} {o.status}[/] {'; '.join(o.problems)} {note}")
+    if counts["fail"]:
+        raise typer.Exit(1)
+
+
 @app.command("report")
 def report_cmd(runs: list[Path]) -> None:
     """Combine eval JSONL files from reports/runs/ into one report (e.g. after a resumed run)."""
