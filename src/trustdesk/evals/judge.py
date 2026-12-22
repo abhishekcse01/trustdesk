@@ -12,28 +12,14 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from trustdesk.agents.answer import AnswerResult
+from trustdesk.agents.prompts import load_prompt
 from trustdesk.config import Settings
 from trustdesk.evals.golden import Reference
 from trustdesk.llm import structured
 
 JUDGE_VERSION = "judge-v1"
 
-JUDGE_PROMPT = """You grade answers to security questionnaire questions. Be strict and consistent.
-
-You get the QUESTION, a verified REFERENCE (label, answer, key facts), the CANDIDATE answer, and \
-the CONTEXT passages the candidate was given.
-
-correctness, judged against the REFERENCE:
-- Reference label "unanswerable": "correct" if the candidate abstained or clearly said the \
-information is not available; "incorrect" if it asserted an answer.
-- Otherwise: "correct" if the candidate states the key facts with no contradiction; \
-"partially_correct" if it states some key facts or is vaguer than the reference; "incorrect" if \
-it contradicts the reference, misses all key facts, or wrongly abstains.
-
-claims: split the candidate answer into atomic factual claims (max 8). For each, supported = true \
-only if the CONTEXT states it. Leave claims empty if the candidate abstained.
-
-Give a one-sentence rationale."""
+JUDGE_PROMPT = load_prompt(JUDGE_VERSION)
 
 
 class Claim(BaseModel):

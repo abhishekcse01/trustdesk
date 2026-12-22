@@ -3,6 +3,14 @@
 A running record of what was built, measured and decided. Newest first.
 Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayhfQ67JAge) (private).
 
+## 2026-12-22 · 4F eval `--graph` mode, versioned prompts (G6)
+
+- PR #1 (4A–4E, PII flags, local-only mode) merged to `main`.
+- 4F code: `trustdesk eval --graph` answers through the graph, auto-approves at the review
+  pause, and keeps eval answers out of the audit log. The before/after run is still to do.
+- G6: the answer, judge and reference prompts moved to `agents/prompts/<id>.txt`; text is
+  byte-identical to before. Bump the version constant when adding a new file.
+
 ## 2026-12-19 · Phase 4: questionnaire import, batch review, API started
 
 - 4A, 4B, 4C: XLSX import and export, one graph thread per question, resume by `thread_id`.

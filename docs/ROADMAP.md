@@ -119,7 +119,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 - [ ] **Red-team suite (E8):** `evals/redteam/*.yaml` with injection in questions and in
       crawled text, PII questions, off-topic and jailbreak prompts; command `trustdesk redteam`.
 - [ ] **Roles (G5):** sales can draft, security can approve; enforce in the API.
-- [ ] **Versioned prompts (G6):** move prompts to `src/trustdesk/agents/prompts/*.txt` with ids.
+- [x] **Versioned prompts (G6):** move prompts to `src/trustdesk/agents/prompts/*.txt` with ids.
 - [ ] **CI eval gate (E7):** 30-question smoke eval in GitHub Actions, fail if faithfulness
       drops > 5 points (needs a Gemini key as a repo secret, budget-capped).
 - [ ] **Model card and data card (G7):** `docs/model_card.md`; update `docs/data_card.md`.
