@@ -47,6 +47,8 @@ function safeLink(url, label) {
 // Call the API and return parsed JSON, or throw an Error with the server's message.
 async function api(method, path, body) {
   const options = { method, headers: {} };
+  const key = $("api-key").value.trim();
+  if (key) options.headers["X-API-Key"] = key;
   if (body instanceof FormData) {
     options.body = body;
   } else if (body !== undefined) {
@@ -103,7 +105,29 @@ async function runAll() {
 function setQuestionnaire(id) {
   questionnaireId = id;
   history.replaceState(null, "", `#q=${encodeURIComponent(id)}`); // survives a page refresh
-  $("export-link").href = `/questionnaires/${encodeURIComponent(id)}/export`;
+  $("export-link").href = "#"; // the click handler downloads it with the API key header
+}
+
+// A plain link cannot send the X-API-Key header, so fetch the file and save it from memory.
+async function downloadExport(event) {
+  event.preventDefault();
+  const headers = {};
+  const key = $("api-key").value.trim();
+  if (key) headers["X-API-Key"] = key;
+  const response = await fetch(`/questionnaires/${encodeURIComponent(questionnaireId)}/export`, {
+    headers,
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    showMessage(`Export failed: ${response.status}: ${data.detail || response.statusText}`, true);
+    return;
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `answers-${questionnaireId}.xlsx`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 // ---- 2. progress table ---------------------------------------------------------------------
@@ -239,6 +263,11 @@ document.addEventListener("DOMContentLoaded", () => {
   $("reviewer").addEventListener("change", () =>
     localStorage.setItem("trustdesk-reviewer", $("reviewer").value.trim()),
   );
+  $("api-key").value = sessionStorage.getItem("trustdesk-key") || "";
+  $("api-key").addEventListener("change", () =>
+    sessionStorage.setItem("trustdesk-key", $("api-key").value.trim()),
+  );
+  $("export-link").addEventListener("click", downloadExport);
   $("upload-form").addEventListener("submit", upload);
   $("run-button").addEventListener("click", runAll);
   for (const button of document.querySelectorAll("[data-decision]")) {

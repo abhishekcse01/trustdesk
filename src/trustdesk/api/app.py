@@ -16,15 +16,19 @@ All endpoints below are implemented. See the status table in docs/ROADMAP.md.
 | GET    | /static/review.js, /static/review.css | the page's script and styles            |
 
 Design rules: the graph and its SQLite checkpointer live in this process; build dependencies
-with `graph.runtime.real_deps(cfg)` and let tests pass fake `Deps`; reviewer role checks (G5)
-come in phase 5.
+with `graph.runtime.real_deps(cfg)` and let tests pass fake `Deps`; roles (G5) come from
+`api.users` in config: with none configured the API is open (dev mode); with users, every
+endpoint but /health and the page needs `X-API-Key`, sales may draft, security may also review.
 """
 
 # No `from __future__ import annotations` here: FastAPI must see the real UploadFile type,
 # which is imported inside create_app.
+import hashlib
+import hmac
 import shutil
 import threading
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -33,6 +37,7 @@ from zipfile import BadZipFile
 
 from pydantic import BaseModel, Field, model_validator
 
+from trustdesk.config import ApiUser
 from trustdesk.graph.questionnaire import resume, start
 from trustdesk.questionnaire.xlsx import (
     QuestionnaireError,
@@ -75,16 +80,20 @@ class ReviewDecision(BaseModel):
 
 
 def create_app(
-    deps: Any | None = None, upload_dir: Path | None = None, audit_db: Path | None = None
+    deps: Any | None = None,
+    upload_dir: Path | None = None,
+    audit_db: Path | None = None,
+    users: list[ApiUser] | None = None,
 ) -> Any:
     """Return a FastAPI app. `deps` lets tests inject fakes (see tests/test_graph.py)."""
     import httpx
-    from fastapi import FastAPI, HTTPException, Query, Response, UploadFile
+    from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response, UploadFile
 
     from trustdesk.config import path, settings
 
     app = FastAPI(title="TrustDesk")
     cfg = settings()
+    api_users = cfg.api.users if users is None else users
     audit_path = audit_db or path(cfg.graph.audit_db)
     root = upload_dir or path(cfg.data_dir) / "questionnaires"
     app.state.questionnaires = {}  # id -> (file, mapping, rows); lost on restart
@@ -93,6 +102,26 @@ def create_app(
     run_lock = threading.Lock()
     review_lock = threading.Lock()
     export_lock = threading.Lock()
+
+    def current_user(x_api_key: Annotated[str | None, Header()] = None) -> ApiUser | None:
+        if not api_users:
+            return None  # open dev mode
+        if x_api_key:
+            digest = hashlib.sha256(x_api_key.encode()).hexdigest()
+            for user in api_users:
+                if hmac.compare_digest(digest, user.key_sha256.lower()):
+                    return user
+        raise HTTPException(status_code=401, detail="Missing or unknown X-API-Key")
+
+    def allow(*roles: str) -> Callable[..., ApiUser | None]:
+        def check(user: Annotated[ApiUser | None, Depends(current_user)]) -> ApiUser | None:
+            if user is not None and user.role not in roles:
+                raise HTTPException(status_code=403, detail=f"The {user.role} role cannot do this")
+            return user
+
+        return check
+
+    drafters = Depends(allow("sales", "security"))
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -107,7 +136,7 @@ def create_app(
         }
         return {"status": "ok" if all(checks.values()) else "degraded", "checks": checks}
 
-    @app.post("/questionnaires", status_code=201)
+    @app.post("/questionnaires", status_code=201, dependencies=[drafters])
     def upload(file: UploadFile) -> dict[str, Any]:
         questionnaire_id = uuid4().hex[:8]
         folder = root / questionnaire_id
@@ -138,7 +167,7 @@ def create_app(
                 app.state.graph = build_graph(deps, InMemorySaver())
         return app.state.graph
 
-    @app.post("/questionnaires/{questionnaire_id}/run")
+    @app.post("/questionnaires/{questionnaire_id}/run", dependencies=[drafters])
     def run_questionnaire(questionnaire_id: str) -> dict[str, Any]:
         if questionnaire_id not in app.state.questionnaires:
             raise HTTPException(status_code=404, detail="Unknown questionnaire id")
@@ -150,7 +179,7 @@ def create_app(
             app.state.runs[questionnaire_id] = run
         return {"id": questionnaire_id, "pending": len(run.pending), "finished": len(run.finished)}
 
-    @app.get("/questionnaires/{questionnaire_id}")
+    @app.get("/questionnaires/{questionnaire_id}", dependencies=[drafters])
     def progress(questionnaire_id: str) -> dict[str, Any]:
         if questionnaire_id not in app.state.questionnaires:
             raise HTTPException(status_code=404, detail="Unknown questionnaire id")
@@ -172,7 +201,7 @@ def create_app(
         counts = Counter(item["status"] for item in items)
         return {"id": questionnaire_id, "counts": dict(counts), "items": items}
 
-    @app.get("/questions/{thread_id}")
+    @app.get("/questions/{thread_id}", dependencies=[drafters])
     def question(thread_id: str) -> dict[str, Any]:
         run = app.state.runs.get(thread_id.rsplit("-", 1)[0])
         if run is not None:
@@ -196,16 +225,23 @@ def create_app(
         raise HTTPException(status_code=404, detail="Unknown question, or it has not been run")
 
     @app.post("/questions/{thread_id}/review")
-    def review(thread_id: str, body: ReviewDecision) -> dict[str, Any]:
+    def review(
+        thread_id: str,
+        body: ReviewDecision,
+        user: Annotated[ApiUser | None, Depends(allow("security"))],
+    ) -> dict[str, Any]:
+        decision = body.model_dump()
+        if user is not None:
+            decision["reviewer"] = user.name  # the audit log names the key's owner, not the body
         run = app.state.runs.get(thread_id.rsplit("-", 1)[0])
         with review_lock:  # a double click must not review the same question twice
             if run is not None and any(p.thread_id == thread_id for p in run.pending):
-                resume(get_graph(), run, thread_id, body.model_dump())
+                resume(get_graph(), run, thread_id, decision)
                 return question(thread_id)
         question(thread_id)  # raises 404 if the question does not exist
         raise HTTPException(status_code=409, detail="This question was already reviewed")
 
-    @app.get("/questionnaires/{questionnaire_id}/export")
+    @app.get("/questionnaires/{questionnaire_id}/export", dependencies=[drafters])
     def export(questionnaire_id: str) -> Response:
         if questionnaire_id not in app.state.questionnaires:
             raise HTTPException(status_code=404, detail="Unknown questionnaire id")
@@ -229,7 +265,7 @@ def create_app(
             },
         )
 
-    @app.get("/audit")
+    @app.get("/audit", dependencies=[Depends(allow("security"))])
     def audit_log(limit: Annotated[int, Query(ge=1, le=200)] = 20) -> list[dict[str, Any]]:
         return audit.recent(audit_path, limit)  # newest first
 

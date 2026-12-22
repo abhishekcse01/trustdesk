@@ -13,6 +13,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field
 
+from trustdesk.agents.prompts import load_prompt
 from trustdesk.config import Settings, api_model, path
 from trustdesk.llm import structured
 from trustdesk.retrieval.search import search
@@ -22,18 +23,8 @@ Label = Literal["answerable", "partial", "unanswerable"]
 QUESTIONS = "evals/golden/questions.yaml"
 REFERENCES = "evals/golden/references.yaml"
 
-REFERENCE_PROMPT = """You are a security compliance expert building ground truth for an \
-evaluation. Using ONLY the policy passages in CONTEXT (from the company's public handbook), \
-decide how well they answer the QUESTION and write the reference answer a careful analyst would \
-give.
-
-- label: "answerable" if the passages fully answer it, "partial" if they answer part of it or \
-only imply the answer, "unanswerable" if they do not address it.
-- reference_answer: 1-4 sentences, first person plural ("We ..."), only facts from CONTEXT. For \
-unanswerable questions, say what is not covered.
-- key_facts: the 1-5 atomic facts a correct answer must contain (empty if unanswerable).
-- supporting: chunk_id and an exact quote (max 30 words, copied word for word) for each key fact.
-Never use outside knowledge about the company."""
+REFERENCE_VERSION = "reference-v1"
+REFERENCE_PROMPT = load_prompt(REFERENCE_VERSION)
 
 
 class DraftError(Exception):
