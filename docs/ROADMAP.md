@@ -45,7 +45,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
 | 4F Verifier before/after eval | 🔨 | `--graph` mode written (`evals/graph_mode.py`, `run_eval(use_graph=)`); still to run on the 10 phase 3 IDs (paid Gemini calls: needs your go-ahead) |
 | 4G Stronger entailment | ⬜ | |
-| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · rest ⬜ |
+| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
 
 ---
