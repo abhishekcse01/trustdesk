@@ -86,4 +86,4 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 # LangSmith's auto-loaded plugin imports uuid_utils before trustdesk's Windows shim can run.
 addopts = "-p no:langsmith_plugin"
-pythonpath = ["src"]
+pythonpath = ["src", "."]
