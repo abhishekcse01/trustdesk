@@ -8,6 +8,20 @@ Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayh
 - PR #1 (4A–4E, PII flags, local-only mode) merged to `main`.
 - 4F code: `trustdesk eval --graph` answers through the graph, auto-approves at the review
   pause, and keeps eval answers out of the audit log. The before/after run is still to do.
+- 4F result (10 IDs, `qwen3:4b`, judge Gemini flash-lite, no human-verified references):
+
+  | | Without Verifier | With Verifier |
+  |---|---|---|
+  | Correctness | 40% | 50% |
+  | Faithfulness | 63% | 81% |
+  | Citation accuracy | 58% | 80% |
+  | Correct abstention | 0% | 33% |
+  | False abstention | 0% | 25% (G085) |
+  | Median seconds | 25 | 54 |
+
+  The baseline is the earlier `confirm-10-hybrid-rerank` run, not re-run. With 10 questions one
+  answer moves a number by 10 points: treat this as a direction, not a result. G003, G011 and G021
+  still get answered. The Verifier also costs time (extra scoring and retries).
 - G5: roles. `api.users` in config (name, role, SHA-256 of the key); `X-API-Key` header. Sales can
   upload, run, read and export; security can also review and read the audit log. The audit
   reviewer is the key owner's name, not the name in the request body. No users configured =

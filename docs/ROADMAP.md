@@ -43,7 +43,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4D.7 `GET /questionnaires/{id}/export` | ✅ | |
 | 4D.8 `GET /audit` | ✅ | |
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
-| 4F Verifier before/after eval | 🔨 | `--graph` mode written (`evals/graph_mode.py`, `run_eval(use_graph=)`); still to run on the 10 phase 3 IDs (paid Gemini calls: needs your go-ahead) |
+| 4F Verifier before/after eval | ✅ | Ran 22 Dec on the 10 phase 3 IDs: correctness 40% → 50%, faithfulness 63% → 81%, but 1 false abstention (see BUILD_LOG) |
 | 4G Stronger entailment | ⬜ | |
 | Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
@@ -98,8 +98,9 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 ### 4F · Verifier before/after eval (E3, small)
 - [x] Add `--graph` mode to `trustdesk eval` that answers through the graph and auto-resumes
       with `approve` (no human), so the judge scores the verifier's effect
-- [ ] Run on the same 10 IDs as phase 3 (about 10 Gemini calls)
+- [x] Run on the same 10 IDs as phase 3 (about 10 Gemini calls)
 - **Done when:** report compares correct-abstention and correctness with and without the Verifier.
+  Result: `reports/evals/eval-20261222-161011.md` vs `confirm-10-hybrid-rerank.md`.
 
 ### 4G · Stronger entailment (known limit from day 3)
 - [ ] Try a small NLI cross-encoder (e.g. an ONNX MiniLM NLI model via fastembed or onnxruntime)
