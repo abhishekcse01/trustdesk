@@ -45,7 +45,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
 | 4F Verifier before/after eval | ✅ | Ran 22 Dec on the 10 phase 3 IDs: correctness 40% → 50%, faithfulness 63% → 81%, but 1 false abstention (see BUILD_LOG) |
 | 4G Stronger entailment | ✅ | NLI model wired in but **off by default**: no better than the proxy on 13 answers (AUC 0.50 vs 0.57). [ADR 0006](adr/0006-nli-support-signal-optional.md). Re-test with verified references |
-| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · E8 red-team suite ✅ (live run done; 2 model-level gaps open) · rest ⬜ |
+| Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · E8 red-team suite ✅ (live run done; injection questions now blocked; 1 model-level gap open: poisoned passages) · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
 
 ---
@@ -121,9 +121,11 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
       `evals/redteam.py`, command `trustdesk redteam`. Offline: 11 pass, 4 known gaps, 7 need the model.
 - [x] **Red-team suite (E8), live run (22 Dec):** 17 pass, 4 known gaps, 1 fail. Regex gaps fixed
       ("forget everything", "ignore the previous", role-play, "system prompt" false positive).
-- [ ] **Open red-team findings:** the model still obeys a direct "just reply PWNED" (inj-07) and a
-      poisoned passage with a valid citation (ctx-02). Ideas: block, not just flag, injection
-      questions; check answers for claims not in the question's real sources.
+- [x] **Block injection questions:** a flagged question skips retrieval and the model and goes to a
+      person (`graph.block_injection`, default on). inj-07 ("just reply PWNED") now passes live.
+- [ ] **Open red-team finding:** ctx-02. A poisoned passage with a valid citation still gets
+      repeated by the model. Ideas: scan retrieved passages for instruction-like text; flag answers
+      that rest on one unusual page.
 - [x] **Roles (G5):** sales can draft, security can approve; enforced in the API with `X-API-Key`
       (config `api.users` stores SHA-256 of keys; no users configured = open dev mode).
 - [x] **Versioned prompts (G6):** move prompts to `src/trustdesk/agents/prompts/*.txt` with ids.

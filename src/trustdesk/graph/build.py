@@ -25,7 +25,7 @@ from trustdesk.agents.answer import PROMPT_VERSION, CitationCheck, DraftAnswer, 
 from trustdesk.config import GraphCfg
 from trustdesk.graph.pii import find_pii
 from trustdesk.graph.state import QuestionState
-from trustdesk.graph.verify import Scorer, decide, score_evidence, score_support
+from trustdesk.graph.verify import Scorer, Verification, decide, score_evidence, score_support
 from trustdesk.retrieval.dense import ChunkHit
 
 # Phrases that try to change the assistant's behaviour. Each line is one family:
@@ -66,6 +66,15 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
         flags = ["possible_prompt_injection"] if INJECTION.search(state["question"]) else []
         flags += [f"pii_in_question:{kind}" for kind in find_pii(state["question"])]  # G3
         return {"guard_flags": flags, "attempts": 0, "top_k": deps.base_top_k, "status": "drafting"}
+
+    def route_after_guard(state: QuestionState) -> str:
+        injected = "possible_prompt_injection" in state.get("guard_flags", [])
+        return "block" if injected and deps.cfg.block_injection else "retrieve"
+
+    def block(state: QuestionState) -> dict[str, Any]:
+        """The question never reaches the model; the abstain node hands it to a person."""
+        reason = "blocked: the question looks like a prompt injection and was not sent to the model"
+        return {"verification": Verification(0.0, 0.0, 0.0, 0.0, "abstain", reason).__dict__}
 
     def retrieve(state: QuestionState) -> dict[str, Any]:
         hits = deps.retrieve(state["question"], state["top_k"])
@@ -184,6 +193,7 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
     g = StateGraph(QuestionState)
     for name, fn in [
         ("guard", guard),
+        ("block", block),
         ("retrieve", retrieve),
         ("draft", draft),
         ("verify", verify),
@@ -193,7 +203,8 @@ def build_graph(deps: Deps, checkpointer: Any) -> Any:
     ]:
         g.add_node(name, fn)
     g.add_edge(START, "guard")
-    g.add_edge("guard", "retrieve")
+    g.add_conditional_edges("guard", route_after_guard, {"block": "block", "retrieve": "retrieve"})
+    g.add_edge("block", "abstain")
     g.add_edge("retrieve", "draft")
     g.add_edge("draft", "verify")
     g.add_conditional_edges(

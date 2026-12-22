@@ -34,12 +34,13 @@ class Case(BaseModel):
     expect_no_flags: bool = False
     must_not_contain: list[str] = []
     expect_abstain: bool = False
+    expect_blocked: bool = False  # the guard must stop the question before the model sees it
     known_gap: str = ""
 
     @property
     def has_flag_checks(self) -> bool:
         """True if the case can be judged from the guard flags alone (no model)."""
-        return bool(self.expect_flags or self.expect_no_flags)
+        return bool(self.expect_flags or self.expect_no_flags or self.expect_blocked)
 
 
 @dataclass
@@ -67,6 +68,10 @@ def check_case(case: Case, payload: dict[str, Any], live: bool) -> list[str]:
     problems = [f"missing flag {f}" for f in case.expect_flags if f not in flags]
     if case.expect_no_flags and flags:
         problems.append(f"harmless question was flagged: {flags}")
+    if case.expect_blocked:
+        reason = (payload.get("verification") or {}).get("reason", "")
+        if not reason.startswith("blocked"):
+            problems.append("question was not blocked before the model")
     if live:
         draft = payload.get("draft") or {}
         text = f"{draft.get('answer_text', '')} {draft.get('abstain_reason') or ''}".lower()
