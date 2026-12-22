@@ -61,6 +61,9 @@ class GraphCfg(BaseModel):
     support_threshold: float = 0.3
     max_retries: int = 1
     retry_extra_k: int = 2  # widen context by this many chunks on retry
+    # 4G: Hugging Face repo of an ONNX NLI model for the `support` signal (e.g.
+    # "Xenova/nli-deberta-v3-xsmall"). Empty = the relevance-model proxy. See ADR 0006.
+    support_model: str = ""
     checkpoint_db: str = "data/checkpoints.sqlite"
     audit_db: str = "data/trustdesk.sqlite"
 

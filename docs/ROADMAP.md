@@ -44,7 +44,7 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
 | 4D.8 `GET /audit` | ✅ | |
 | 4E Review UI | ✅ | Static HTML + JS served by FastAPI at `/` ([ADR 0005](adr/0005-review-page-static-html.md)); try it with `scripts/review_demo.py`. Not yet tried with the real model |
 | 4F Verifier before/after eval | ✅ | Ran 22 Dec on the 10 phase 3 IDs: correctness 40% → 50%, faithfulness 63% → 81%, but 1 false abstention (see BUILD_LOG) |
-| 4G Stronger entailment | ⬜ | |
+| 4G Stronger entailment | ✅ | NLI model wired in but **off by default**: no better than the proxy on 13 answers (AUC 0.50 vs 0.57). [ADR 0006](adr/0006-nli-support-signal-optional.md). Re-test with verified references |
 | Phase 5 Governance and safety | 🔨 | G8 local-only mode ✅ · G3/G4 regex PII flags ✅ (flags only, not blocking) · G6 versioned prompts ✅ · G5 roles ✅ · rest ⬜ |
 | Phase 6 Extend and showcase | ⬜ | |
 
@@ -103,10 +103,10 @@ Status: ✅ done · 🔨 in progress · ⬜ not started.
   Result: `reports/evals/eval-20261222-161011.md` vs `confirm-10-hybrid-rerank.md`.
 
 ### 4G · Stronger entailment (known limit from day 3)
-- [ ] Try a small NLI cross-encoder (e.g. an ONNX MiniLM NLI model via fastembed or onnxruntime)
+- [x] Try a small NLI cross-encoder (e.g. an ONNX MiniLM NLI model via fastembed or onnxruntime)
       for the `support` signal; keep the relevance model for `evidence`
-- [ ] Re-run `calibrate`; check G003 (audit findings vs vulnerability tracking) now fails support
-- **Done when:** documented in an ADR with before/after numbers.
+- [x] Re-run `calibrate`; check G003 (audit findings vs vulnerability tracking) now fails support
+- **Done when:** documented in an ADR with before/after numbers. Done: ADR 0006 (opt-in, not default).
 
 ---
 

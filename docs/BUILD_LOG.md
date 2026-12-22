@@ -22,6 +22,9 @@ Visual version: [TrustDesk System Map](https://claude.ai/artifact/J9jzu6bcA2yayh
   The baseline is the earlier `confirm-10-hybrid-rerank` run, not re-run. With 10 questions one
   answer moves a number by 10 points: treat this as a direction, not a result. G003, G011 and G021
   still get answered. The Verifier also costs time (extra scoring and retries).
+- 4G: added an NLI support scorer (`graph/nli.py`, setting `graph.support_model`, off by default).
+  Offline it did not beat the relevance proxy on 13 answers (AUC 0.50 vs 0.57); G003 does fail
+  support with it. [ADR 0006](adr/0006-nli-support-signal-optional.md).
 - G5: roles. `api.users` in config (name, role, SHA-256 of the key); `X-API-Key` header. Sales can
   upload, run, read and export; security can also review and read the audit log. The audit
   reviewer is the key owner's name, not the name in the request body. No users configured =
